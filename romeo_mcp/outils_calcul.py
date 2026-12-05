@@ -36,7 +36,7 @@ from .slurm import JobSpec, TERMINAL_STATES, parse_pipe_table, plan_job, summari
 from .ssh import SSHError, SSHTimeout, session
 from .outils_contexte import romeo_status
 from .noyau import (
-    MAX_WAIT_SECONDS,
+    Context, MAX_WAIT_SECONDS, report_progress_from_thread,
     MUTATING,
     READ_ONLY,
     _NOM_ENCHAINEMENT,
@@ -521,33 +521,33 @@ def list_jobs(limit: int = 15) -> dict[str, Any]:
 @outil(
     annotations=READ_ONLY,
     description=(
-        "Attend qu'un job se termine, avec un plafond strict (600 s). Utilise-le "
-        "seulement pour un job court : sinon reviens interroger job_status."
+        "Attend brievement qu'un job se termine (plafond strict {} s) et notifie la progression "
+        "a chaque sondage. Pour un job long, reviens plutot interroger job_status.".format(MAX_WAIT_SECONDS)
     ),
 )
-def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10) -> dict[str, Any]:
+def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10,
+                 ctx: Context | None = None) -> dict[str, Any]:
     """Sondage borne. Ne sequestre jamais le modele plus de MAX_WAIT_SECONDS."""
     jid = str(job_id).strip()
     budget = max(10, min(int(timeout_seconds), MAX_WAIT_SECONDS))
     interval = max(5, min(int(poll_seconds), 60))
-    deadline = time.monotonic() + budget
-
+    started = time.monotonic()
+    deadline = started + budget
     last: dict = {}
     while time.monotonic() < deadline:
         last = job_status(jid)
         if not last.get("ok"):
             return last
         if last.get("finished"):
-            last["waited_seconds"] = round(budget - (deadline - time.monotonic()), 1)
+            last["waited_seconds"] = round(time.monotonic() - started, 1)
             return last
+        report_progress_from_thread(ctx, round(min(time.monotonic() - started, budget), 1), budget,
+                                    "job {} : {}".format(jid, last.get("state") or "etat inconnu"))
         time.sleep(min(interval, max(1, deadline - time.monotonic())))
-
     last["ok"] = True
     last["timed_out"] = True
-    last["note"] = (
-        "le job tourne toujours apres {} s d'attente. Ce n'est pas une erreur : "
-        "reviens interroger job_status plus tard.".format(budget)
-    )
+    last["note"] = ("le job tourne toujours apres {} s d'attente. Ce n'est pas une erreur : "
+                    "reviens interroger job_status plus tard.".format(budget))
     return last
 
 # =============================================================================
