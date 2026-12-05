@@ -36,13 +36,13 @@ Les identifiants, chemins et valeurs en majuscules sont illustratifs : utiliser 
 
 ## Résultat
 
-L’identifiant visé et cancelled=true lorsque la demande scancel réussit.
+L’identifiant visé, cancel_requested=true et cancellation_observed=false lorsque la demande scancel réussit. Confirmer l’arrêt avec job_status.
 
 Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de poursuivre.
 
 ## Prérequis et limites
 
-L’annulation agit sur le calcul. Vérifier ensuite l’état avec job_status ; les fichiers déjà produits restent à examiner séparément.
+Outil annoté destructif (destructiveHint=true) : un job en cours est interrompu et le calcul non sauvegardé est perdu. Demander un checkpoint avec job_checkpoint_request si besoin. L’annulation agit sur le calcul. Vérifier ensuite l’état avec job_status ; les fichiers déjà produits restent à examiner séparément.
 
 ## Voir aussi
 

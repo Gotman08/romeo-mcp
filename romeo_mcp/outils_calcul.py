@@ -37,7 +37,7 @@ from .ssh import SSHError, SSHTimeout, session
 from .outils_contexte import romeo_status
 from .noyau import (
     MAX_WAIT_SECONDS,
-    MUTATING,
+    DESTRUCTIVE, MUTATING,
     READ_ONLY,
     _NOM_ENCHAINEMENT,
     _contexte_chemins,
@@ -434,11 +434,11 @@ def job_link_artifact(job_id: str, kind: Literal["transfer", "report", "result",
     return {"ok": True, "job_id": str(job_id), "kind": kind, "artifact_id": str(artifact_id), "result_validated": False}
 
 @outil(
-    annotations=MUTATING,
-    description="Annule un job en file ou en cours.",
+    annotations=DESTRUCTIVE,
+    description="Annule (scancel) un job SLURM en file ou en cours. Irreversible : un job en cours est interrompu et tout calcul non sauvegarde est perdu (voir job_checkpoint_request avant). N'appeler que sur demande explicite de l'utilisateur, apres job_status. Ne supprime aucun fichier. Rend cancel_requested=true ; confirmer l'arret avec job_status.",
 )
 def cancel_job(job_id: str) -> dict[str, Any]:
-    """Annule un job. Operation reversible dans le sens ou rien n'est efface."""
+    """Annule un job. Irreversible pour le calcul en cours ; aucun fichier n'est efface."""
     s = session()
     jid = str(job_id).strip()
     if not jid.replace("_", "").replace("[", "").replace("]", "").isdigit():
