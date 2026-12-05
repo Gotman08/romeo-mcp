@@ -47,6 +47,38 @@ class Contracts(unittest.TestCase):
             self.assertTrue(tools[name].annotations.read_only_hint)
         self.assertEqual(set(tools['job_report_export'].input_schema['properties']), {'report_id', 'output_dir'})
 
+    def test_wait_for_job_is_capped_and_reports_progress(self):
+        import anyio
+        with patch.object(noyau.server, 'tool_profile', 'expert'):
+            tools = {t.name: t for t in asyncio.run(noyau.server.list_tools())}
+        self.assertEqual(set(tools['wait_for_job'].input_schema['properties']),
+                         {'job_id', 'timeout_seconds', 'poll_seconds'})
+        self.assertEqual(noyau.MAX_WAIT_SECONDS, 120)
+        self.assertIn('120 s', tools['wait_for_job'].description)
+        progress = []
+
+        class Ctx:
+            async def report_progress(self, value, total=None, message=None):
+                progress.append((value, total, message))
+
+        states = iter([{'ok': True, 'finished': False, 'state': 'RUNNING'},
+                       {'ok': True, 'finished': True, 'state': 'COMPLETED'}])
+
+        async def wait():
+            return await anyio.to_thread.run_sync(
+                lambda: jobs.wait_for_job('42', timeout_seconds=9999, poll_seconds=5, ctx=Ctx()))
+
+        with patch.object(jobs, 'job_status', side_effect=lambda jid: next(states)), \
+                patch.object(jobs.time, 'sleep'):
+            result = anyio.run(wait)
+        self.assertTrue(result['finished'])
+        self.assertEqual(len(progress), 1)
+        self.assertEqual(progress[0][1], 120)
+        self.assertIn('RUNNING', progress[0][2])
+        # Sans contexte ni fil anyio, l'attente fonctionne sans progression.
+        self.assertFalse(noyau.report_progress_from_thread(None, 1, 2))
+        self.assertFalse(noyau.report_progress_from_thread(Ctx(), 1, 2))
+
     def test_expert_is_discovery_only_and_full_has_no_escape_hatches(self):
         with patch.object(noyau.server, 'tool_profile', 'full'):
             full = {t.name for t in asyncio.run(noyau.server.list_tools())}

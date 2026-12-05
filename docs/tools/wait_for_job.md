@@ -46,7 +46,7 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 ## Prérequis et limites
 
-Le délai effectif est borné entre 10 et 600 secondes, et l’intervalle entre 5 et 60 secondes. Pour un calcul long, consulter job_status ultérieurement.
+Le délai effectif est borné entre 10 et 120 secondes, et l’intervalle entre 5 et 60 secondes. Au-delà de 2 minutes, Claude Code passerait l’appel en tâche de fond : pour un calcul long, consulter job_status ultérieurement. Si le client fournit un jeton de progression, une notification `notifications/progress` est émise à chaque sondage (temps écoulé sur le délai, état observé).
 
 ## Voir aussi
 
