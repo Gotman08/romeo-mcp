@@ -138,13 +138,50 @@ class ProfileTests(unittest.TestCase):
                     rejected = await client.call_tool("tool_profile_set", {"profile": "invalid"})
                     self.assertTrue(rejected.is_error)
                     self.assertEqual(len((await client.list_tools()).tools), len(full))
-                    await client.call_tool("tool_profile_set", {"profile": "expert"})
-                    expert = {t.name for t in (await client.list_tools()).tools}
-                    self.assertEqual(expert - {t.name for t in full},
-                                     {"compute_command_prepare", "compute_command_run", "login_command_run"})
+                    # Lance en essential : expert ne s'ouvre pas en cours de process.
+                    refused = await client.call_tool("tool_profile_set", {"profile": "expert"})
+                    refused_content = json.loads(refused.content[0].text)
+                    self.assertFalse(refused_content["ok"])
+                    self.assertIn("--profile expert", refused_content["error"])
+                    self.assertEqual({t.name for t in (await client.list_tools()).tools}, {t.name for t in full})
                     await client.call_tool("tool_profile_set", {"profile": "essential"})
                     self.assertEqual({t.name for t in (await client.list_tools()).tools}, ESSENTIAL_TOOLS)
                     self.assertTrue(any("list_changed" in m for m in received))
+        asyncio.run(exercise())
+
+    def test_profile_change_uses_both_notification_paths_and_logs_failures(self):
+        from types import SimpleNamespace
+        from romeo_mcp import outils_accompagnement as discovery
+        from romeo_mcp.profiles import ProfiledServer
+        sent = []
+
+        async def listen():
+            sent.append("subscriptions/listen")
+
+        async def broken():
+            raise RuntimeError("session fermee")
+
+        async def exercise():
+            with patch.dict(os.environ, {"ROMEO_TOOL_PROFILE": "expert"}):
+                server = ProfiledServer(name="expert-at-launch")
+            context = SimpleNamespace(notify_tools_changed=listen,
+                                      session=SimpleNamespace(send_tool_list_changed=broken))
+            with patch.object(discovery, "server", server):
+                with self.assertLogs("romeo_mcp.profiles", level="WARNING") as logs:
+                    lowered = await discovery.tool_profile_set("essential", context)
+                self.assertEqual(lowered["notification_channels"], ["subscriptions/listen"])
+                self.assertTrue(lowered["client_notified"])
+                self.assertIn("RuntimeError", "\n".join(logs.output))
+                # Lance en expert : y revenir reste possible.
+                raised = await discovery.tool_profile_set("expert", context)
+                self.assertTrue(raised["ok"], raised)
+                self.assertEqual(server.tool_profile, "expert")
+            with patch.dict(os.environ, {"ROMEO_TOOL_PROFILE": "full"}):
+                shared = ProfiledServer(name="full-at-launch")
+            with patch.object(discovery, "server", shared):
+                refused = await discovery.tool_profile_set("expert", context)
+                self.assertFalse(refused["ok"])
+                self.assertEqual(shared.tool_profile, "full")
         asyncio.run(exercise())
 
 

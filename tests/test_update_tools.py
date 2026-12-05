@@ -289,10 +289,12 @@ class UpdateProtocolTests(TemporaryInstallation):
             target = u.installation()
         u._write_json(target.root / "check.json", {"schema": 2, "checked_at": time.time(), "release": release(), "error": None})
         async def exercise():
-            params = StdioServerParameters(command=sys.executable, args=["-m", "romeo_mcp", "serve", "--profile", "essential"], env=env, cwd=str(self.root))
+            # Lance en expert (seul moyen d'y revenir), puis descend en essential.
+            params = StdioServerParameters(command=sys.executable, args=["-m", "romeo_mcp", "serve", "--profile", "expert"], env=env, cwd=str(self.root))
             async with stdio_client(params) as (read, write):
                 async with ClientSession(read, write) as client:
                     init = await client.initialize()
+                    await client.call_tool("tool_profile_set", {"profile": "essential"})
                     self.assertIn("python -m romeo_mcp update", init.instructions)
                     self.assertNotIn("mcp_update_start", init.instructions)
                     self.assertNotIn("mcp_update_policy", init.instructions)

@@ -3,7 +3,7 @@
 from typing import Any, Literal
 
 from mcp.server.mcpserver import Context
-
+from .profiles import EXPERT_AT_LAUNCH, notify_tools_changed
 from .noyau import MUTATING, READ_ONLY, outil, server
 from .reproducibility import collect_report, export_snapshot, report_get
 from .resource_locks import ResourceBusy
@@ -18,26 +18,26 @@ async def tool_profile_get() -> dict[str, Any]:
 
 
 @outil(annotations=MUTATING, description=(
-    "Change le profil d'outils pour cette connexion : essential, full ou expert. "
-    "full affiche les outils metier, expert ajoute les executeurs de shell arbitraire. Aucun job ni fichier distant n'est modifie."))
+    "Change le profil d'outils de ce process MCP : essential ou full. full affiche les outils metier. "
+    "expert (executeurs de shell arbitraire) n'est accessible que si le serveur a ete lance en expert. Aucun job ni fichier distant n'est modifie."))
 async def tool_profile_set(profile: Literal["essential", "full", "expert"],
                            ctx: Context | None = None) -> dict[str, Any]:
     if profile not in {"essential", "full", "expert"}:
         raise ValueError("Profil inconnu : essential, full ou expert.")
+    # Un process stdio peut servir plusieurs fils ou sous-agents (connexions
+    # partagees) : elever l'un vers expert l'ouvrirait aux autres.
+    if profile == "expert" and server.launch_profile != "expert":
+        raise ValueError(EXPERT_AT_LAUNCH)
     if not server._profile_change.acquire(blocking=False):
         raise ResourceBusy('Conflit de concurrence : un changement de profil est deja en cours.')
     try:
         changed = profile != server.tool_profile
         server.tool_profile = profile
-        notified = False
-        if changed and ctx is not None:
-            try:
-                await ctx.session.send_tool_list_changed()
-                notified = True
-            except Exception:
-                # Le choix est applique, meme si le client ne recoit plus les notifications.
-                pass
-        return {**await tool_profile_get(), "changed": changed, "client_notified": notified,
+        # Le choix est applique meme si aucune voie de notification n'aboutit ;
+        # les echecs sont journalises par notify_tools_changed.
+        channels = await notify_tools_changed(ctx) if changed else []
+        return {**await tool_profile_get(), "changed": changed, "client_notified": bool(channels),
+                "notification_channels": channels,
                 "next_step": "Relire tools/list. Pour conserver ce choix au prochain lancement : configure --profile essential, full ou expert."}
     finally:
         server._profile_change.release()
