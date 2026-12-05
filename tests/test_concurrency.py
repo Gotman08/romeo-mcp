@@ -479,17 +479,18 @@ class Admission(unittest.IsolatedAsyncioTestCase):
             entered.set()
             await release.wait()
         server = ProfiledServer(name='isolated-profile-change')
+        server.tool_profile = 'essential'
         context = SimpleNamespace(session=SimpleNamespace(send_tool_list_changed=notify))
         with patch.object(discovery, 'server', server):
-            first = asyncio.create_task(discovery.tool_profile_set('expert', context))
+            first = asyncio.create_task(discovery.tool_profile_set('full', context))
             try:
                 await asyncio.wait_for(entered.wait(), timeout=10)
                 other = await discovery.tool_profile_set('essential')
                 self.assertFalse(other['ok'], other)
-                self.assertEqual(server.tool_profile, 'expert')
+                self.assertEqual(server.tool_profile, 'full')
             finally:
                 release.set()
-            self.assertEqual((await first)['profile'], 'expert')
+            self.assertEqual((await first)['profile'], 'full')
             self.assertTrue((await discovery.tool_profile_set('essential'))['ok'])
 
     async def test_flood_has_a_bounded_queue_and_refusals_never_run_the_tool(self):

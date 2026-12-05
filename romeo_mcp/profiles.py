@@ -7,6 +7,7 @@ from mcp.server.mcpserver.utilities.func_metadata import FuncMetadata
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 import json
+import logging
 import threading
 import asyncio
 import functools
@@ -57,11 +58,42 @@ def validate_profile(value: str) -> str:
     return value
 
 
+_LOG = logging.getLogger(__name__)
+
+EXPERT_AT_LAUNCH = (
+    "Le profil expert (executeurs de shell arbitraire) se choisit au lancement : "
+    "python -m romeo_mcp serve --profile expert, ou ROMEO_TOOL_PROFILE=expert. Un process "
+    "stdio peut etre partage entre plusieurs fils ou sous-agents : tool_profile_set ne l'eleve pas.")
+
+
+async def notify_tools_changed(ctx) -> list[str]:
+    """Signale tools/list_changed par les deux voies du SDK 2.x.
+
+    `ctx.notify_tools_changed()` publie l'evenement aux abonnes de
+    `subscriptions/listen` (spec 2026-07-28) ; `send_tool_list_changed()` reste
+    la notification des sessions `initialize`. Chaque echec est journalise
+    (stderr en stdio) au lieu d'etre ignore. Rend les voies qui ont abouti.
+    """
+    if ctx is None:
+        return []
+    channels = []
+    for channel, send in (("subscriptions/listen", lambda: ctx.notify_tools_changed()),
+                          ("session", lambda: ctx.session.send_tool_list_changed())):
+        try:
+            await send()
+            channels.append(channel)
+        except Exception as exc:  # noqa: BLE001 - le changement de profil reste applique
+            _LOG.warning("tools/list_changed non emis par %s : %s", channel, type(exc).__name__)
+    return channels
+
+
 class ProfiledServer(MCPServer):
     """Le profil limite la decouverte, pas les droits d'execution."""
 
     def __init__(self, **kwargs):
         self.tool_profile = validate_profile(setting("ROMEO_TOOL_PROFILE", "full"))
+        # Seul le lancement peut ouvrir le profil expert (voir tool_profile_set).
+        self.launch_profile = self.tool_profile
         self._calls_lock = threading.Lock()
         self._profile_change = threading.Lock()
         self._active_calls = 0
