@@ -42,7 +42,7 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 ## Prérequis et limites
 
-L’annulation agit sur le calcul. Vérifier ensuite l’état avec job_status ; les fichiers déjà produits restent à examiner séparément.
+L’annulation agit sur le calcul. Vérifier ensuite l’état avec job_status ; les fichiers déjà produits restent à examiner séparément. Si le client annonce l’élicitation, l’utilisateur confirme l’annulation avant `scancel` ; un refus rend cancel_requested=false. `ROMEO_ELICITATION=0` désactive cette demande.
 
 ## Voir aussi
 

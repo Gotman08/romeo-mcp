@@ -6,7 +6,7 @@ enchainements d'etapes dependantes, et choix du creneau de soumission.
 
 from __future__ import annotations
 from . import workload_preparation
-
+from .confirmation import CANCEL_MESSAGE, Context, confirm_with_user
 import hashlib
 import json
 import math
@@ -61,22 +61,22 @@ def plan_get(plan_id: str) -> dict[str, Any]:
 @outil(annotations=MUTATING, description=(
     "Soumet exactement le job conserve par job_prepare. Exige plan_id et confirm=true. "
     "Ecrit le script sur ROMEO, appelle sbatch et enregistre le job. Un plan deja soumis ne relance aucun job."))
-def job_submit(plan_id: str, confirm: bool = False) -> dict[str, Any]:
-    return _submit_prepared("job", plan_id, confirm)
+def job_submit(plan_id: str, confirm: bool = False, ctx: Context | None = None) -> dict[str, Any]:
+    return _submit_prepared("job", plan_id, confirm, ctx)
 
 
 @outil(annotations=MUTATING, description=(
     "Soumet exactement le tableau conserve par job_array_prepare, avec son fichier de parametres. "
     "Exige plan_id et confirm=true ; ecrit sur ROMEO et reserve les ressources via sbatch."))
-def job_array_submit(plan_id: str, confirm: bool = False) -> dict[str, Any]:
-    return _submit_prepared("array", plan_id, confirm)
+def job_array_submit(plan_id: str, confirm: bool = False, ctx: Context | None = None) -> dict[str, Any]:
+    return _submit_prepared("array", plan_id, confirm, ctx)
 
 
 @outil(annotations=MUTATING, description=(
     "Soumet les scripts exacts conserves par job_pipeline_prepare, dans l'ordre et avec les dependances preparees. "
     "Exige plan_id et confirm=true. En cas d'echec, les etapes deja soumises restent actives et sont indiquees."))
-def job_pipeline_submit(plan_id: str, confirm: bool = False) -> dict[str, Any]:
-    return _submit_prepared("pipeline", plan_id, confirm)
+def job_pipeline_submit(plan_id: str, confirm: bool = False, ctx: Context | None = None) -> dict[str, Any]:
+    return _submit_prepared("pipeline", plan_id, confirm, ctx)
 
 
 @outil(annotations=MUTATING, description=(
@@ -437,14 +437,14 @@ def job_link_artifact(job_id: str, kind: Literal["transfer", "report", "result",
     annotations=MUTATING,
     description="Annule un job en file ou en cours.",
 )
-def cancel_job(job_id: str) -> dict[str, Any]:
-    """Annule un job. Operation reversible dans le sens ou rien n'est efface."""
-    s = session()
+def cancel_job(job_id: str, ctx: Context | None = None) -> dict[str, Any]:
     jid = str(job_id).strip()
     if not jid.replace("_", "").replace("[", "").replace("]", "").isdigit():
         return _error("identifiant de job invalide : {!r}".format(job_id))
+    if refusal := confirm_with_user(ctx, CANCEL_MESSAGE.format(jid), job_id=jid, cancel_requested=False):
+        return refusal
     try:
-        result = _sh(s, "scancel {}".format(shlex.quote(jid)), timeout=30)
+        result = _sh(session(), "scancel {}".format(shlex.quote(jid)), timeout=30)
     except (SSHError, SSHTimeout) as exc:
         return _error(str(exc))
     if not result.ok:
@@ -707,8 +707,8 @@ def job_resilient_prepare(
 
 
 @outil(annotations=MUTATING, description="Soumet la chaine exacte conservee par job_resilient_prepare. Exige confirm=true ; rend tous les job_ids deja soumis, meme en cas d'echec partiel.")
-def job_resilient_submit(plan_id: str, confirm: bool = False) -> dict[str, Any]:
-    return _submit_prepared("resilient", plan_id, confirm)
+def job_resilient_submit(plan_id: str, confirm: bool = False, ctx: Context | None = None) -> dict[str, Any]:
+    return _submit_prepared("resilient", plan_id, confirm, ctx)
 
 # =============================================================================
 # Ordonnancement : part d'usage et creneau
