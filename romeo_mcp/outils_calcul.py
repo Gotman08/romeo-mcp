@@ -6,7 +6,7 @@ enchainements d'etapes dependantes, et choix du creneau de soumission.
 
 from __future__ import annotations
 from . import workload_preparation
-
+from .parametres import Arch, CpuBind, Distributed, GpuBind, MemGb, Modules, MpiEnvironment, OmpPlaces, OmpProcBind, Partition, SpackPackages, TimeLimit
 import hashlib
 import json
 import math
@@ -90,34 +90,34 @@ def job_pipeline_submit(plan_id: str, confirm: bool = False) -> dict[str, Any]:
 def job_prepare(
     name: str,
     command: str,
-    time_limit: str = "1h",
+    time_limit: TimeLimit = "1h",
     nodes: int = 1,
     ntasks_per_node: int = 1,
     cpus_per_task: int = 1,
     gpus_per_node: int = 0,
-    mem_gb: int | None = None,
-    arch: str | None = None,
-    partition: str | None = None,
-    modules: list[str] | None = None,
-    spack_packages: list[str] | None = None,
+    mem_gb: MemGb = None,
+    arch: Arch = None,
+    partition: Partition = None,
+    modules: Modules = None,
+    spack_packages: SpackPackages = None,
     workdir: str | None = None,
     array: str | None = None,
-    distributed: str | None = None,
+    distributed: Distributed = None,
     container: str | None = None,
     redirect_caches: bool = False,
     nccl_debug: bool = False,
     stage_archive: str | None = None,
     job_tmpdir: bool = False,
     keep_patterns: list[str] | None = None,
-    cpu_bind: str | None = None,
+    cpu_bind: CpuBind = None,
     secret_env_file: str | None = None,
     data_files: list[str] | None = None,
     reservation: str | None = None,
     gpus_per_task: int = 0,
-    gpu_bind: str | None = None,
-    omp_places: str = "cores",
-    omp_proc_bind: str = "close",
-    mpi_environment: dict | None = None,
+    gpu_bind: GpuBind = None,
+    omp_places: OmpPlaces = "cores",
+    omp_proc_bind: OmpProcBind = "close",
+    mpi_environment: MpiEnvironment = None,
 ) -> dict[str, Any]:
     """Prepare le script exact et conserve un plan local, sans soumettre."""
     require_account()
@@ -565,13 +565,13 @@ def job_array_prepare(
     command: str,
     parameters: list[str],
     max_concurrent: int = 4,
-    time_limit: str = "1h",
+    time_limit: TimeLimit = "1h",
     cpus_per_task: int = 1,
     gpus_per_node: int = 0,
-    mem_gb: int | None = None,
-    arch: str | None = None,
-    modules: list[str] | None = None,
-    spack_packages: list[str] | None = None,
+    mem_gb: MemGb = None,
+    arch: Arch = None,
+    modules: Modules = None,
+    spack_packages: SpackPackages = None,
     workdir: str | None = None,
 ) -> dict[str, Any]:
     """Genere un tableau SLURM pilote par un fichier de parametres."""
@@ -676,21 +676,21 @@ def job_resilient_prepare(
     signal_before: int = 300,
     cpus_per_task: int = 16,
     gpus_per_node: int = 1,
-    mem_gb: int | None = None,
-    arch: str | None = None,
-    spack_packages: list[str] | None = None,
+    mem_gb: MemGb = None,
+    arch: Arch = None,
+    spack_packages: SpackPackages = None,
     stage_archive: str | None = None,
     workdir: str | None = None,
     nodes: int = 1,
     ntasks_per_node: int = 1,
-    distributed: str | None = None,
-    cpu_bind: str | None = None,
+    distributed: Distributed = None,
+    cpu_bind: CpuBind = None,
     reservation: str | None = None,
     gpus_per_task: int = 0,
-    gpu_bind: str | None = None,
-    omp_places: str = "cores",
-    omp_proc_bind: str = "close",
-    mpi_environment: dict | None = None,
+    gpu_bind: GpuBind = None,
+    omp_places: OmpPlaces = "cores",
+    omp_proc_bind: OmpProcBind = "close",
+    mpi_environment: MpiEnvironment = None,
     checkpoint_contract: dict | None = None,
 ) -> dict[str, Any]:
     return workload_preparation.job_resilient_prepare(
@@ -1004,9 +1004,9 @@ def suggest_submission_slot(
 def job_pipeline_prepare(
     name: str,
     stages: list[dict],
-    arch: str | None = None,
-    spack_packages: list[str] | None = None,
-    modules: list[str] | None = None,
+    arch: Arch = None,
+    spack_packages: SpackPackages = None,
+    modules: Modules = None,
 ) -> dict[str, Any]:
     """Valide et conserve les scripts et dependances d'un pipeline."""
     require_account()

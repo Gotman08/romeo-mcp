@@ -83,7 +83,9 @@ class ErrorBudgets(unittest.TestCase):
                         for count in (65536, 1048576):
                             result = await client.call_tool('romeo_software', {'arch': 'x' * count},
                                                             read_timeout_seconds=15)
-                            self.assertFalse(result.structured_content['ok'])
+                            # arch est une enum du schema : rejet par la validation bornee.
+                            self.assertTrue(result.is_error)
+                            self.assertNotIn('x' * 64, result.content[0].text)
                             self.assertLess(len(result.model_dump_json()), 4096)
                         unknown = await client.call_tool('x' * 65536, {}, read_timeout_seconds=15)
                         self.assertTrue(unknown.is_error)

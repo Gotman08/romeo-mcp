@@ -47,6 +47,31 @@ class Contracts(unittest.TestCase):
             self.assertTrue(tools[name].annotations.read_only_hint)
         self.assertEqual(set(tools['job_report_export'].input_schema['properties']), {'report_id', 'output_dir'})
 
+    def test_job_parameters_are_documented_and_enumerated_with_aliases(self):
+        from typing import get_args
+        from pydantic import TypeAdapter, ValidationError
+        from romeo_mcp import cluster, parametres, templates
+        self.assertEqual(set(get_args(parametres.ArchName)), set(cluster._ARCH_ALIASES))
+        self.assertEqual(set(get_args(parametres.DistributedName)), set(templates.FAMILLES_DISTRIBUEES))
+        with patch.object(noyau.server, 'tool_profile', 'expert'):
+            tools = {t.name: t for t in asyncio.run(noyau.server.list_tools())}
+        props = tools['job_prepare'].input_schema['properties']
+        for name in ('time_limit', 'mem_gb', 'arch', 'partition', 'distributed', 'modules',
+                     'spack_packages', 'cpu_bind', 'gpu_bind', 'omp_places', 'omp_proc_bind', 'mpi_environment'):
+            self.assertTrue(props[name].get('description'), name)
+        schema = json.dumps(props['arch'])
+        self.assertIn('"armgpu"', schema)
+        self.assertIn('"aarch64"', schema)
+        self.assertIn('"instant"', json.dumps(props['partition']))
+        self.assertEqual(props['time_limit']['default'], '1h')
+        self.assertIn('"x64cpu"', json.dumps(tools['romeo_software'].input_schema['properties']['arch']))
+        arch = TypeAdapter(parametres.Arch)
+        self.assertEqual(arch.validate_python(' ARM '), 'arm')
+        self.assertIsNone(arch.validate_python(None))
+        self.assertRaises(ValidationError, arch.validate_python, 'sparc')
+        self.assertEqual(TypeAdapter(parametres.Distributed).validate_python('MPI'), 'mpi')
+        self.assertRaises(ValidationError, TypeAdapter(parametres.MemGb).validate_python, 0)
+
     def test_expert_is_discovery_only_and_full_has_no_escape_hatches(self):
         with patch.object(noyau.server, 'tool_profile', 'full'):
             full = {t.name for t in asyncio.run(noyau.server.list_tools())}

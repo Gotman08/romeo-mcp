@@ -26,13 +26,13 @@ Valide les ressources et génère le script du calcul sans le soumettre. Les opt
 | `cpus_per_task` | `int` | Non | `1` | Nombre de cœurs réservés par tâche. |
 | `gpus_per_node` | `int` | Non | `0` | Nombre de GPU à réserver par nœud ; 0 pour un calcul sans GPU. |
 | `mem_gb` | `int \| None` | Non | `null` | Mémoire demandée en Go ; null laisse appliquer les règles de préparation. |
-| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu. null laisse la préparation la déduire lorsque l’outil l’accepte. |
-| `partition` | `str \| None` | Non | `null` | Partition explicite ; null laisse le serveur la déduire de la durée. |
+| `arch` | `enum \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu (alias acceptés : x86_64, x86, x64, cpu ; aarch64, arm, gpu, grace). null laisse la préparation la déduire. |
+| `partition` | `enum \| None` | Non | `null` | Partition explicite : instant, short ou long ; null laisse le serveur la déduire de la durée. |
 | `modules` | `list[str] \| None` | Non | `null` | Environment Modules à charger dans le job, si nécessaires. |
 | `spack_packages` | `list[str] \| None` | Non | `null` | Spécifications Spack à charger pour l’architecture du job. |
 | `workdir` | `str \| None` | Non | `null` | Répertoire de travail distant autorisé ; null utilise le dossier prévu par la préparation. |
 | `array` | `str \| None` | Non | `null` | Expression de tableau Slurm si un tableau est fourni directement. |
-| `distributed` | `str \| None` | Non | `null` | Mode de lancement distribué, notamment mpi ou pytorch. |
+| `distributed` | `enum \| None` | Non | `null` | Mode de lancement : mpi, openmp, ou un lanceur PyTorch multi-GPU (ddp, accelerate, deepspeed, srun). |
 | `container` | `str \| None` | Non | `null` | Image Apptainer à utiliser pour le calcul, si nécessaire. |
 | `redirect_caches` | `bool` | Non | `false` | Déplacer les caches applicatifs pris en charge vers le scratch. |
 | `nccl_debug` | `bool` | Non | `false` | Activer les diagnostics NCCL pour une charge qui l’utilise. |
@@ -45,8 +45,8 @@ Valide les ressources et génère le script du calcul sans le soumettre. Les opt
 | `reservation` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `gpus_per_task` | `int` | Non | `0` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `gpu_bind` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `omp_places` | `str` | Non | `"cores"` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `omp_proc_bind` | `str` | Non | `"close"` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `omp_places` | `enum` | Non | `"cores"` | OMP_PLACES : cores, threads ou sockets. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `omp_proc_bind` | `enum` | Non | `"close"` | OMP_PROC_BIND : false, true, master, close ou spread. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `mpi_environment` | `dict \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 
 Les paramètres facultatifs peuvent être omis. `null` n’est accepté que pour les types indiquant `None`.
