@@ -35,6 +35,7 @@ compte configuré. Le fichier ne contient ni clé SSH ni mot de passe.
 | `ROMEO_HOST` | `romeo1` | Alias dans votre configuration OpenSSH |
 | `ROMEO_QOS` | `normal` | QOS autorisée pour le projet |
 | `ROMEO_TOOL_PROFILE` | `full` | Catalogue annoncé : `essential`, `full` ou `expert` |
+| `ROMEO_ELICITATION` | `1` | `0` ne demande plus de confirmation à l’utilisateur (élicitation MCP) avant `job_submit`, `job_array_submit`, `job_pipeline_submit`, `job_resilient_submit` et `cancel_job` ; seul `confirm=true` reste exigé. Utile en `claude -p` ou Agent SDK sans hook |
 | `ROMEO_AUTO_UPDATE` | Accord local, désactivé initialement | `1` autorise les installations automatiques ; `0` les bloque, même après un accord enregistré |
 | `ROMEO_UPDATE_CHECK` | `1` | `0` désactive le contrôle au démarrage ; les outils et le CLI restent utilisables |
 | `ROMEO_RTK_AUTO_INSTALL` | `1` | `0` empêche [l’installation automatique de RTK](rtk.md) au premier besoin ; un RTK déjà présent reste utilisé |

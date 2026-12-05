@@ -6,6 +6,7 @@ import time
 from .resource_locks import ResourceLease, ResourceBusy
 from .cluster import DEFAULT_HOST, require_account
 from .guard import GuardError, check_path, check_project_write
+from .confirmation import confirm_with_user, submission_message
 from .pipeline import clause_dependance
 from .registry import PLAN_TTL_SECONDS, registry
 from .remote_paths import ensure_private_folder
@@ -68,11 +69,18 @@ def prepare_submission(kind, s, home, scratch, offline, entries, preview) -> dic
                          .format(_SUBMIT_TOOLS[kind])}
 
 
-def submit_prepared(kind: str, plan_id: str, confirm: bool) -> dict:
+def submit_prepared(kind: str, plan_id: str, confirm: bool, ctx=None) -> dict:
     if confirm is not True:
         return _error("La soumission exige confirm=true apres lecture du plan.", submitted=False)
     try:
         saved = registry().prepared_submission(plan_id)
+        # confirm=true peut venir du modele seul : si le client sait demander,
+        # l'utilisateur confirme le resume du plan avant toute reservation.
+        message = submission_message(kind, plan_id, saved) if ctx is not None else None
+        if message is not None:
+            refusal = confirm_with_user(ctx, message, submitted=False, plan_id=plan_id)
+            if refusal is not None:
+                return refusal
         if saved is None:
             return _submit_prepared(kind, plan_id, confirm)
         payload = saved['payload']

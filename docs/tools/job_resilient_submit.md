@@ -44,7 +44,7 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 ## Prérequis et limites
 
-Le plan doit être soumettable, non expiré et de la bonne famille. Un plan déjà soumis avec succès restitue ses identifiants sans relancer l’action ; une tentative interrompue ou partielle ne se rejoue pas automatiquement.
+Le plan doit être soumettable, non expiré et de la bonne famille. Un plan déjà soumis avec succès restitue ses identifiants sans relancer l’action ; une tentative interrompue ou partielle ne se rejoue pas automatiquement. Si le client annonce l’élicitation, l’utilisateur confirme en plus un résumé de la chaîne ; un refus n’écrit rien sur ROMEO. `ROMEO_ELICITATION=0` garde le seul `confirm=true` (usage non interactif).
 
 ## Voir aussi
 

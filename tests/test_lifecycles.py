@@ -47,6 +47,61 @@ class Contracts(unittest.TestCase):
             self.assertTrue(tools[name].annotations.read_only_hint)
         self.assertEqual(set(tools['job_report_export'].input_schema['properties']), {'report_id', 'output_dir'})
 
+    def test_elicitation_guards_cancel_and_submission_when_the_client_supports_it(self):
+        import anyio
+        from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
+        from romeo_mcp import confirmation
+        asked = []
+
+        def ctx_with(answer, supported=True):
+            async def elicit(message, schema):
+                asked.append(message)
+                return answer
+            return SimpleNamespace(elicit=elicit,
+                                   client_capabilities=SimpleNamespace(elicitation={} if supported else None))
+
+        def in_worker(fn):
+            async def run():
+                return await anyio.to_thread.run_sync(fn)
+            return anyio.run(run)
+
+        accepted = AcceptedElicitation[confirmation.Confirmation](data=confirmation.Confirmation(confirm=True))
+        unchecked = AcceptedElicitation[confirmation.Confirmation](data=confirmation.Confirmation(confirm=False))
+        with patch.object(jobs, '_sh', side_effect=AssertionError('scancel interdit')), \
+                patch.object(jobs, 'session', return_value=object()):
+            refused = in_worker(lambda: jobs.cancel_job('12', ctx=ctx_with(DeclinedElicitation())))
+            self.assertFalse(refused['ok'])
+            self.assertEqual(refused['elicitation'], 'decline')
+            self.assertFalse(refused['cancel_requested'])
+            self.assertIn('12', asked[-1])
+            self.assertFalse(in_worker(lambda: jobs.cancel_job('12', ctx=ctx_with(unchecked)))['ok'])
+        self.assertIsNone(in_worker(lambda: confirmation.confirm_with_user(ctx_with(accepted), 'ok ?')))
+        count = len(asked)
+        # Repli confirm=true : client sans elicitation, desactivation, ou hors fil anyio.
+        self.assertIsNone(in_worker(lambda: confirmation.confirm_with_user(ctx_with(accepted, False), 'x')))
+        with patch.dict(os.environ, {'ROMEO_ELICITATION': '0'}):
+            self.assertIsNone(in_worker(lambda: confirmation.confirm_with_user(ctx_with(accepted), 'x')))
+        self.assertIsNone(confirmation.confirm_with_user(ctx_with(accepted), 'x'))
+        self.assertEqual(len(asked), count)
+
+        saved = {'state': 'ready', 'payload': {'kind': 'job', 'target': {'account': 'test-project'}, 'entries': [],
+                 'preview': {'resolved': {'partition': 'short', 'arch': 'armgpu', 'time': '02:00:00', 'total_gpus': 4}}}}
+        message = confirmation.submission_message('job', 'p1', saved)
+        self.assertIn('short', message)
+        self.assertIn('test-project', message)
+        self.assertIsNone(confirmation.submission_message('array', 'p1', saved))
+        store = SimpleNamespace(prepared_submission=lambda plan_id: saved)
+        with patch.object(plans, 'registry', return_value=store), \
+                patch.object(plans, '_submit_prepared', side_effect=AssertionError('soumission interdite')):
+            declined = in_worker(lambda: plans.submit_prepared('job', 'p1', True, ctx_with(DeclinedElicitation())))
+        self.assertFalse(declined['ok'])
+        self.assertFalse(declined['submitted'])
+        self.assertIn('short', asked[-1])
+        with patch.object(plans, 'registry', return_value=store), \
+                patch.object(plans, '_submit_prepared', return_value={'ok': True, 'submitted': True}):
+            self.assertTrue(in_worker(lambda: plans.submit_prepared('job', 'p1', True, ctx_with(accepted)))['submitted'])
+        self.assertFalse(plans.submit_prepared('job', 'p1', False, ctx_with(accepted))['ok'])
+
     def test_expert_is_discovery_only_and_full_has_no_escape_hatches(self):
         with patch.object(noyau.server, 'tool_profile', 'full'):
             full = {t.name for t in asyncio.run(noyau.server.list_tools())}
