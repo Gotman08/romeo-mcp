@@ -518,6 +518,19 @@ class Admission(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sum(bool(r.is_error) for r in responses), 72)
         self.assertEqual(server._active_calls, 0)
 
+    async def test_business_failure_sets_is_error_and_keeps_the_payload(self):
+        def failing() -> dict:
+            return {'ok': False, 'error': 'refus metier'}
+        def working() -> dict:
+            return {'ok': True}
+        server = ProfiledServer(name='isolated-business-failure')
+        server.add_tool(failing)
+        server.add_tool(working)
+        failed = await server.call_tool('failing', {})
+        self.assertTrue(failed.is_error)
+        self.assertEqual(json.loads(failed.content[0].text)['error'], 'refus metier')
+        self.assertFalse((await server.call_tool('working', {})).is_error)
+
     async def test_cancelled_rpc_keeps_capacity_until_the_real_worker_finishes(self):
         entered, release = threading.Event(), threading.Event()
         calls = []
