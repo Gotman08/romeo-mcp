@@ -37,6 +37,10 @@ par tous ses utilisateurs. Le détail des règles figure dans
 
 - Avant un lancement, un avertissement rappelle la petite taille du `/tmp` des nœuds.
 
+### Dépendances
+
+- Le SDK Python `mcp` est requis en version 2.3.0 au moins (`mcp>=2.3.0,<3`), celle que le verrou installe déjà. Le workflow `Verifications` tourne aussi chaque lundi avec la dernière `mcp<3`, pour signaler une version du SDK qui casse le serveur même sans push.
+
 ## 1.5.0
 
 Cette version vérifie les mises à jour suivantes : une installation 1.4.0 passe
