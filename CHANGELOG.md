@@ -5,11 +5,19 @@
 <details>
 <summary>Sommaire de cette page</summary>
 
+- [1.6.0](#160)
 - [1.5.0](#150)
 - [1.4.0](#140)
 - [1.3.0](#130)
 
 </details>
+
+## 1.6.0
+
+### Protocole MCP
+
+- Un refus ou un échec d’exécution, rendu avec `ok=false` et un champ `error`, porte désormais `isError=true` dans le résultat MCP. Le JSON est inchangé : seuls les clients et hooks qui lisent `isError` voient la différence, par exemple un `job_submit` refusé sans `confirm=true`.
+- Un `ok=false` sans `error` reste `isError=false` : c’est un constat lu avec succès, comme un code de sortie non nul de `login_command_run` ou une observation absente de `job_observation_get`.
 
 ## 1.5.0
 
