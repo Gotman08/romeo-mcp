@@ -42,8 +42,9 @@ class Contracts(unittest.TestCase):
         for name, tool in tools.items():
             if name.endswith('_prepare'):
                 self.assertNotIn('confirm', tool.input_schema['properties'])
-        self.assertTrue(tools['file_replace'].annotations.destructive_hint)
-        self.assertTrue(tools['cancel_job'].annotations.destructive_hint)
+        for name in ('file_replace', 'cancel_job', 'service_stop', 'romeollm_stop'):
+            self.assertTrue(tools[name].annotations.destructive_hint, name)
+            self.assertFalse(tools[name].annotations.read_only_hint, name)
         for name in ('sbatch_validate', 'sbatch_check_paths', 'plan_get', 'service_status', 'service_connection_info', 'job_report_get'):
             self.assertTrue(tools[name].annotations.read_only_hint)
         self.assertEqual(set(tools['job_report_export'].input_schema['properties']), {'report_id', 'output_dir'})

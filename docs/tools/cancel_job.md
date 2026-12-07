@@ -42,11 +42,11 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 ## Prérequis et limites
 
-Outil annoté destructif (destructiveHint=true) : un job en cours est interrompu et le calcul non sauvegardé est perdu. Demander un checkpoint avec job_checkpoint_request si besoin. L’annulation agit sur le calcul. Vérifier ensuite l’état avec job_status ; les fichiers déjà produits restent à examiner séparément.
+L’annulation est irréversible : un job en cours est interrompu et le calcul non sauvegardé est perdu. Pour un job en cours supervisé par le contrat de checkpoint, job_checkpoint_request peut demander une sauvegarde avant ; une demande acceptée ne prouve aucune sauvegarde. Vérifier ensuite l’état avec job_status ; les fichiers déjà produits restent à examiner séparément.
 
 ## Voir aussi
 
-[`list_jobs`](list_jobs.md) · [`job_status`](job_status.md)
+[`list_jobs`](list_jobs.md) · [`job_status`](job_status.md) · [`job_checkpoint_request`](job_checkpoint_request.md)
 
 [Code de l’outil](../../romeo_mcp/outils_calcul.py#L440) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 

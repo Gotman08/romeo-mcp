@@ -435,7 +435,7 @@ def job_link_artifact(job_id: str, kind: Literal["transfer", "report", "result",
 
 @outil(
     annotations=DESTRUCTIVE,
-    description="Annule (scancel) un job SLURM en file ou en cours. Irreversible : un job en cours est interrompu et tout calcul non sauvegarde est perdu (voir job_checkpoint_request avant). N'appeler que sur demande explicite de l'utilisateur, apres job_status. Ne supprime aucun fichier. Rend cancel_requested=true ; confirmer l'arret avec job_status.",
+    description="Annule (scancel) un job SLURM en file ou en cours. Irreversible : un job en cours est interrompu et le calcul non sauvegarde est perdu. Ne supprime aucun fichier. Rend cancel_requested=true ; l'arret se confirme avec job_status.",
 )
 def cancel_job(job_id: str) -> dict[str, Any]:
     """Annule un job. Irreversible pour le calcul en cours ; aucun fichier n'est efface."""

@@ -46,7 +46,7 @@ def service_connection_info(service_id: str, local_port: int = 8888) -> dict[str
     return services.connection_info(service_id, local_port)
 
 
-@outil(annotations=MUTATING, description="Demande explicitement l'arret du service par scancel. Verifie ensuite sa fin avec service_status.")
+@outil(annotations=DESTRUCTIVE, description="Demande explicitement l'arret du service par scancel. Irreversible : le service en cours est interrompu et son etat non sauvegarde est perdu. Ne supprime aucun fichier. Verifie ensuite sa fin avec service_status.")
 def service_stop(service_id: str) -> dict[str, Any]:
     return services.stop_service(service_id)
 
