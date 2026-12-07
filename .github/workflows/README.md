@@ -3,7 +3,8 @@
 [Accueil](../../README.md) › [GitHub](../CONFIGURATION.md) › Workflows
 
 [ci.yml](ci.yml) définit le workflow `Verifications`. Il démarre lors d’un
-push, d’une pull request ou d’un lancement manuel via GitHub Actions.
+push, d’une pull request ou d’un lancement manuel via GitHub Actions, et
+chaque lundi sur la branche par défaut.
 
 <details>
 <summary>Sommaire de cette page</summary>
@@ -24,6 +25,12 @@ push, d’une pull request ou d’un lancement manuel via GitHub Actions.
 
 Les quatre combinaisons s’exécutent indépendamment. La configuration laisse
 les autres combinaisons terminer lorsqu’une première échoue.
+
+L’installation résout la dernière `mcp<3` : le passage du lundi signale donc
+une version du SDK qui casse le serveur, même sans push. Il se limite aux
+tests Python ; un échec rend le run rouge et GitHub en avertit le
+propriétaire. GitHub suspend ce déclencheur après 60 jours sans activité sur
+le dépôt : le réactiver depuis l’onglet Actions.
 
 ## Étapes du workflow
 
