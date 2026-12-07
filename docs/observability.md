@@ -33,6 +33,12 @@ Les sondes explicitement déclarées en lecture seule peuvent reconnecter une fo
 Une expiration du délai n'est pas rejouée. Un plan de soumission interrompu
 conserve `submission_outcome=unknown`, `retry_safe=false` et un état `uncertain`.
 
+Un refus ou un échec d'exécution, rendu avec `ok=false` et un champ `error`,
+porte aussi `isError=true` dans le résultat MCP ; le JSON reste identique.
+Un `ok=false` sans `error` est un constat lu avec succès, par exemple un code
+de sortie non nul de `login_command_run` ou une observation absente de
+`job_observation_get` : l'appel a abouti et reste `isError=false`.
+
 ## Jobs et services après reconnexion
 
 `job_status` interroge la comptabilité après sortie de la file ; le démarrage

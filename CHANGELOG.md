@@ -41,6 +41,11 @@ par tous ses utilisateurs. Le détail des règles figure dans
 
 - Le SDK Python `mcp` est requis en version 2.3.0 au moins (`mcp>=2.3.0,<3`), celle que le verrou installe déjà. Le workflow `Verifications` tourne aussi chaque lundi avec la dernière `mcp<3`, pour signaler une version du SDK qui casse le serveur même sans push.
 
+### Protocole MCP
+
+- Un refus ou un échec d’exécution, rendu avec `ok=false` et un champ `error`, porte désormais `isError=true` dans le résultat MCP. Le JSON est inchangé : seuls les clients et hooks qui lisent `isError` voient la différence, par exemple un `job_submit` refusé sans `confirm=true`.
+- Un `ok=false` sans `error` reste `isError=false` : c’est un constat lu avec succès, comme un code de sortie non nul de `login_command_run` ou une observation absente de `job_observation_get`.
+
 ## 1.5.0
 
 Cette version vérifie les mises à jour suivantes : une installation 1.4.0 passe
