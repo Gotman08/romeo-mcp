@@ -7,6 +7,7 @@ from mcp.server.mcpserver.utilities.func_metadata import FuncMetadata
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 import json
+import logging
 import threading
 import asyncio
 import functools
@@ -14,6 +15,8 @@ import anyio
 
 from .config import setting
 from .errors import bounded_message
+
+_LOG = logging.getLogger(__name__)
 
 
 class _BoundedArguments(FuncMetadata):
@@ -74,6 +77,29 @@ def validate_profile(value: str) -> str:
     if value not in PROFILES:
         raise ValueError("Profil d'outils inconnu : choisir essential, full ou expert.")
     return value
+
+
+async def notify_tools_changed(ctx) -> bool:
+    """Annonce tools/list_changed par les deux voies du SDK 2.x.
+
+    `ctx.notify_tools_changed()` publie l'evenement aux flux
+    `subscriptions/listen` ouverts (spec 2026-07-28), ou le SDK ecarte la
+    notification de session. `send_tool_list_changed()` reste la voie des
+    sessions ouvertes par `initialize`. Chaque echec est journalise (stderr en
+    stdio). Rend True si une voie au moins a emis sans erreur : ce n'est pas un
+    accuse de reception, le SDK ne dit pas si un client ecoute.
+    """
+    if ctx is None:
+        return False
+    emitted = False
+    for channel, send in (("subscriptions/listen", lambda: ctx.notify_tools_changed()),
+                          ("session", lambda: ctx.session.send_tool_list_changed())):
+        try:
+            await send()
+            emitted = True
+        except Exception as exc:  # le changement de profil reste applique
+            _LOG.warning("tools/list_changed non emis par %s : %s", channel, type(exc).__name__)
+    return emitted
 
 
 class ProfiledServer(MCPServer):

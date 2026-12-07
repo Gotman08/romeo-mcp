@@ -45,6 +45,7 @@ par tous ses utilisateurs. Le détail des règles figure dans
 
 - Un refus ou un échec d’exécution, rendu avec `ok=false` et un champ `error`, porte désormais `isError=true` dans le résultat MCP. Le JSON est inchangé : seuls les clients et hooks qui lisent `isError` voient la différence, par exemple un `job_submit` refusé sans `confirm=true`.
 - Un `ok=false` sans `error` reste `isError=false` : c’est un constat lu avec succès, comme un code de sortie non nul de `login_command_run` ou une observation absente de `job_observation_get`.
+- `tool_profile_set` annonce aussi le changement de catalogue sur les flux `subscriptions/listen` : un client connecté en révision 2026-07-28 ne recevait rien, le SDK `mcp` 2.x écartant `notifications/tools/list_changed` sur ces connexions. Les sessions ouvertes par `initialize` reçoivent la notification comme avant. `client_notified` indique que l’annonce a été émise, pas qu’un client l’a reçue, et un échec d’émission est journalisé sur stderr au lieu d’être ignoré.
 
 ## 1.5.0
 

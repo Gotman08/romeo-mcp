@@ -480,7 +480,9 @@ class Admission(unittest.IsolatedAsyncioTestCase):
             entered.set()
             await release.wait()
         server = ProfiledServer(name='isolated-profile-change')
-        context = SimpleNamespace(session=SimpleNamespace(send_tool_list_changed=notify))
+        async def publish():
+            pass
+        context = SimpleNamespace(notify_tools_changed=publish, session=SimpleNamespace(send_tool_list_changed=notify))
         with patch.object(discovery, 'server', server):
             first = asyncio.create_task(discovery.tool_profile_set('expert', context))
             try:

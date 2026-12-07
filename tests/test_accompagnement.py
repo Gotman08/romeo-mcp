@@ -15,7 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from mcp import ClientSession, StdioServerParameters, stdio_client
+from mcp import Client, ClientSession, StdioServerParameters, stdio_client
 from romeo_mcp import config, doctor, privacy, reproducibility as repro
 from romeo_mcp.profiles import ESSENTIAL_TOOLS
 from romeo_mcp.registry import Registry
@@ -145,6 +145,62 @@ class ProfileTests(unittest.TestCase):
                     await client.call_tool("tool_profile_set", {"profile": "essential"})
                     self.assertEqual({t.name for t in (await client.list_tools()).tools}, ESSENTIAL_TOOLS)
                     self.assertTrue(any("list_changed" in m for m in received))
+        asyncio.run(exercise())
+
+    def test_profile_change_reaches_a_subscriptions_listen_stream(self):
+        # En revision 2026-07-28, le SDK ecarte la notification de session :
+        # seul un flux subscriptions/listen recoit le changement de catalogue.
+        async def exercise():
+            env = {**os.environ, "ROMEO_ACCOUNT": "test-project", "ROMEO_HOST": "invalid-offline-host",
+                   "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT)}
+            params = StdioServerParameters(command=sys.executable, args=["-m", "romeo_mcp", "serve", "--profile", "essential"], env=env)
+            # stdio_client(params) : forme acceptee par Client des mcp 2.0.0.
+            async with Client(stdio_client(params), mode="auto") as client:
+                self.assertGreaterEqual(client.protocol_version, "2026-07-28")
+                async with client.listen(tools_list_changed=True) as events:
+                    changed = await client.call_tool("tool_profile_set", {"profile": "full"})
+                    self.assertTrue(json.loads(changed.content[0].text)["client_notified"])
+                    event = await asyncio.wait_for(anext(events), timeout=10)
+                    self.assertEqual(type(event).__name__, "ToolsListChanged")
+                self.assertIn("python_wheel_prepare", {t.name for t in (await client.list_tools()).tools})
+        asyncio.run(exercise())
+
+    def test_profile_change_survives_and_logs_a_failed_announcement(self):
+        from types import SimpleNamespace
+        from romeo_mcp import outils_accompagnement as discovery
+        from romeo_mcp.profiles import ProfiledServer
+        published = []
+
+        async def publish():
+            published.append("subscriptions/listen")
+
+        async def broken():
+            raise RuntimeError("session fermee")
+
+        async def exercise():
+            server = ProfiledServer(name="announcement-failures")
+            server.tool_profile = "essential"
+            session = SimpleNamespace(send_tool_list_changed=broken)
+            with patch.object(discovery, "server", server):
+                with self.assertLogs("romeo_mcp.profiles", level="WARNING") as logs:
+                    partial = await discovery.tool_profile_set(
+                        "full", SimpleNamespace(notify_tools_changed=publish, session=session))
+                self.assertEqual(published, ["subscriptions/listen"])
+                self.assertTrue(partial["client_notified"])
+                self.assertEqual([r.getMessage() for r in logs.records],
+                                 ["tools/list_changed non emis par session : RuntimeError"])
+                with self.assertLogs("romeo_mcp.profiles", level="WARNING") as logs:
+                    silent = await discovery.tool_profile_set(
+                        "essential", SimpleNamespace(notify_tools_changed=broken, session=session))
+                self.assertEqual(len(logs.records), 2)
+                self.assertTrue(silent["ok"] and silent["changed"], silent)
+                self.assertFalse(silent["client_notified"])
+                self.assertEqual(server.tool_profile, "essential")
+                # Sans changement, rien n'est annonce.
+                same = await discovery.tool_profile_set(
+                    "essential", SimpleNamespace(notify_tools_changed=publish, session=session))
+                self.assertFalse(same["changed"] or same["client_notified"], same)
+                self.assertEqual(len(published), 1)
         asyncio.run(exercise())
 
 

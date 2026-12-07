@@ -5,6 +5,7 @@ from typing import Any, Literal
 from mcp.server.mcpserver import Context
 
 from .noyau import MUTATING, READ_ONLY, outil, server
+from .profiles import notify_tools_changed
 from .reproducibility import collect_report, export_snapshot, report_get
 from .resource_locks import ResourceBusy
 
@@ -29,14 +30,11 @@ async def tool_profile_set(profile: Literal["essential", "full", "expert"],
     try:
         changed = profile != server.tool_profile
         server.tool_profile = profile
-        notified = False
-        if changed and ctx is not None:
-            try:
-                await ctx.session.send_tool_list_changed()
-                notified = True
-            except Exception:
-                # Le choix est applique, meme si le client ne recoit plus les notifications.
-                pass
+        # Le choix est applique meme si l'annonce echoue (echecs journalises).
+        # client_notified dit que l'annonce est partie, pas qu'un client l'a
+        # lue : en 2026-07-28 elle n'atteint que les flux subscriptions/listen
+        # ouverts. next_step demande donc toujours de relire tools/list.
+        notified = changed and await notify_tools_changed(ctx)
         return {**await tool_profile_get(), "changed": changed, "client_notified": notified,
                 "next_step": "Relire tools/list. Pour conserver ce choix au prochain lancement : configure --profile essential, full ou expert."}
     finally:
