@@ -5,11 +5,22 @@
 <details>
 <summary>Sommaire de cette page</summary>
 
+- [À venir](#à-venir)
 - [1.5.0](#150)
 - [1.4.0](#140)
 - [1.3.0](#130)
 
 </details>
+
+## À venir
+
+Changements fusionnés depuis la 1.5.0, à rattacher à la prochaine version.
+
+### Paramètres des outils de calcul
+
+- `job_prepare`, `job_array_prepare`, `job_resilient_prepare` et `job_pipeline_prepare` décrivent dans leur schéma `time_limit`, `mem_gb`, `arch`, `partition`, `distributed`, `modules`, `spack_packages`, `cpu_bind`, `gpu_bind`, `omp_places`, `omp_proc_bind` et `mpi_environment`. `romeo_software` décrit `arch`.
+- Le schéma publie les valeurs de `arch` (`x64cpu`, `armgpu`), `partition`, `distributed`, `omp_places` et `omp_proc_bind`. Ces listes guident le client sans durcir le serveur : les alias d’architecture, la casse et la chaîne vide (paramètre omis) sont acceptés comme en 1.5.0, et un refus garde son message métier.
+- Une valeur inconnue de `omp_places` ou `omp_proc_bind` est refusée avec le nom du paramètre, la valeur reçue et les valeurs admises, au lieu de « Placement OpenMP invalide ».
 
 ## 1.5.0
 

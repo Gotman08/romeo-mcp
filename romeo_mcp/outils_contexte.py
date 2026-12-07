@@ -5,7 +5,7 @@ ressources MCP et prompts. Aucun de ces outils ne modifie quoi que ce soit.
 """
 
 from __future__ import annotations
-
+from .parametres import SoftwareArch
 import shlex
 import re
 import time
@@ -248,7 +248,7 @@ _SPACK_MAX_CHARS = 8 * 1024 * 1024
         "`spack_packages`."
     ),
 )
-def romeo_software(search: str = "", arch: str = "armgpu", limit: int = 40,
+def romeo_software(search: str = "", arch: SoftwareArch = "armgpu", limit: int = 40,
                    max_age_seconds: int = 300, refresh: bool = False) -> dict[str, Any]:
     """Interroge le catalogue Spack de l'architecture demandee."""
     s = session()
