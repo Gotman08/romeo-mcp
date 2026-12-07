@@ -43,6 +43,9 @@ from .cluster import (
 
 _NAME_OK = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _ARRAY_OK = re.compile(r"^[0-9]+(-[0-9]+)?(:[0-9]+)?(,[0-9]+(-[0-9]+)?)*(%[0-9]+)?$")
+#: Valeurs admises pour le placement des fils OpenMP.
+OMP_PLACES = ("cores", "threads", "sockets")
+OMP_PROC_BIND = ("false", "true", "master", "close", "spread")
 
 
 @dataclass
@@ -176,8 +179,10 @@ def plan_job(spec: JobSpec, scratch: str) -> Plan:
         raise ClusterError("gpu_bind invalide : closest, single:N, map_gpu:... ou mask_gpu:....")
     if spec.gpu_bind and not spec.gpus_per_node:
         raise ClusterError("gpu_bind exige des GPU alloues.")
-    if spec.omp_places not in {"cores", "threads", "sockets"} or spec.omp_proc_bind not in {"false", "true", "master", "close", "spread"}:
-        raise ClusterError("Placement OpenMP invalide (omp_places ou omp_proc_bind).")
+    for parametre, valeurs in (("omp_places", OMP_PLACES), ("omp_proc_bind", OMP_PROC_BIND)):
+        if getattr(spec, parametre) not in valeurs:
+            raise ClusterError("{} inconnu : {!r}. Valeurs : {}.".format(
+                parametre, getattr(spec, parametre), ", ".join(valeurs)))
     if spec.distributed == "openmp" and (spec.nodes != 1 or spec.ntasks_per_node != 1):
         raise ClusterError("OpenMP seul partage la memoire d'un noeud : nodes=1, ntasks_per_node=1. Pour plusieurs noeuds, utilise MPI + cpus_per_task.")
     arch = resolve_arch(spec.arch, spec.gpus_per_node)
