@@ -48,7 +48,7 @@ L’annulation est irréversible : un job en cours est interrompu et le calcul n
 
 [`list_jobs`](list_jobs.md) · [`job_status`](job_status.md) · [`job_checkpoint_request`](job_checkpoint_request.md)
 
-[Code de l’outil](../../romeo_mcp/outils_calcul.py#L440) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
+[Code de l’outil](../../romeo_mcp/outils_calcul.py#L480) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 
 ---
 
