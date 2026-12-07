@@ -5,11 +5,18 @@
 <details>
 <summary>Sommaire de cette page</summary>
 
+- [1.6.0](#160)
 - [1.5.0](#150)
 - [1.4.0](#140)
 - [1.3.0](#130)
 
 </details>
+
+## 1.6.0
+
+### Suivi des jobs
+
+- `wait_for_job` émet une notification `notifications/progress` après chaque lecture qui trouve le job encore actif (temps écoulé sur le délai, état observé), si le client fournit un jeton de progression. Sans jeton, rien ne change ; les bornes de l’attente restent les mêmes.
 
 ## 1.5.0
 

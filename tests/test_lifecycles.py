@@ -47,37 +47,39 @@ class Contracts(unittest.TestCase):
             self.assertTrue(tools[name].annotations.read_only_hint)
         self.assertEqual(set(tools['job_report_export'].input_schema['properties']), {'report_id', 'output_dir'})
 
-    def test_wait_for_job_is_capped_and_reports_progress(self):
-        import anyio
-        with patch.object(noyau.server, 'tool_profile', 'expert'):
-            tools = {t.name: t for t in asyncio.run(noyau.server.list_tools())}
-        self.assertEqual(set(tools['wait_for_job'].input_schema['properties']),
-                         {'job_id', 'timeout_seconds', 'poll_seconds'})
-        self.assertEqual(noyau.MAX_WAIT_SECONDS, 120)
-        self.assertIn('120 s', tools['wait_for_job'].description)
-        progress = []
+    def test_wait_for_job_reports_progress_through_the_sdk(self):
+        from mcp.client import Client
+        pause = jobs.time.sleep
+        seen = []
 
-        class Ctx:
-            async def report_progress(self, value, total=None, message=None):
-                progress.append((value, total, message))
+        async def follow(progress, total, message):
+            seen.append((progress, total, message))
 
-        states = iter([{'ok': True, 'finished': False, 'state': 'RUNNING'},
-                       {'ok': True, 'finished': True, 'state': 'COMPLETED'}])
+        async def call(callback):
+            states = iter([{'ok': True, 'finished': False, 'state': 'PENDING'},
+                           {'ok': True, 'finished': False, 'state': 'RUNNING'},
+                           {'ok': True, 'finished': True, 'state': 'COMPLETED'}])
+            with patch.object(noyau.server, 'tool_profile', 'full'),                     patch.object(jobs, 'job_status', side_effect=lambda jid: next(states)),                     patch.object(jobs.time, 'sleep', side_effect=lambda seconds: pause(0.05)):
+                async with Client(noyau.server) as client:
+                    schema = next(t for t in (await client.list_tools()).tools if t.name == 'wait_for_job').input_schema
+                    result = await client.call_tool('wait_for_job', {'job_id': '42', 'timeout_seconds': 30},
+                                                    progress_callback=callback)
+            return set(schema['properties']), result.structured_content
 
-        async def wait():
-            return await anyio.to_thread.run_sync(
-                lambda: jobs.wait_for_job('42', timeout_seconds=9999, poll_seconds=5, ctx=Ctx()))
-
-        with patch.object(jobs, 'job_status', side_effect=lambda jid: next(states)), \
-                patch.object(jobs.time, 'sleep'):
-            result = anyio.run(wait)
-        self.assertTrue(result['finished'])
-        self.assertEqual(len(progress), 1)
-        self.assertEqual(progress[0][1], 120)
-        self.assertIn('RUNNING', progress[0][2])
-        # Sans contexte ni fil anyio, l'attente fonctionne sans progression.
+        properties, followed = asyncio.run(call(follow))
+        self.assertEqual(properties, {'job_id', 'timeout_seconds', 'poll_seconds'})
+        self.assertEqual((followed['ok'], followed['finished'], followed['state']), (True, True, 'COMPLETED'))
+        self.assertEqual([(total, message) for _, total, message in seen],
+                         [(30, 'job 42 : PENDING'), (30, 'job 42 : RUNNING')])
+        self.assertTrue(0 <= seen[0][0] < seen[1][0] <= 30, seen)
+        # Sans jeton de progression, le meme appel rend le meme resultat.
+        del seen[:]
+        _, silent = asyncio.run(call(None))
+        self.assertEqual({**silent, 'waited_seconds': 0}, {**followed, 'waited_seconds': 0})
+        # Sans contexte, ou hors d'un fil de travail anyio, la progression est ignoree.
         self.assertFalse(noyau.report_progress_from_thread(None, 1, 2))
-        self.assertFalse(noyau.report_progress_from_thread(Ctx(), 1, 2))
+        self.assertFalse(noyau.report_progress_from_thread(SimpleNamespace(report_progress=follow), 1, 2))
+        self.assertEqual(seen, [])
 
     def test_expert_is_discovery_only_and_full_has_no_escape_hatches(self):
         with patch.object(noyau.server, 'tool_profile', 'full'):

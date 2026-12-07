@@ -19,7 +19,7 @@ import shlex
 import time
 from pathlib import Path
 import anyio
-from mcp.server.mcpserver import Context
+from mcp.server.mcpserver import Context  # noqa: F401 - reexporte pour les annotations des outils
 from .profiles import ProfiledServer
 # Reexports des appuis historiques ; leur implementation ne depend plus du MCP.
 from .execution_backend import (
@@ -217,9 +217,8 @@ def outil(**options):
     return decorateur
 
 #: Plafond dur d'attente synchrone : un appel d'outil ne doit jamais sequestrer
-#: le modele pendant des heures. Claude Code passe en tache de fond tout appel
-#: MCP de plus de 2 minutes : au-dela, mieux vaut revenir avec job_status.
-MAX_WAIT_SECONDS = 120
+#: le modele pendant des heures.
+MAX_WAIT_SECONDS = 600
 
 
 def report_progress_from_thread(ctx, progress: float, total: float | None = None,

@@ -5,7 +5,7 @@ enchainements d'etapes dependantes, et choix du creneau de soumission.
 """
 
 from __future__ import annotations
-from . import workload_preparation
+from . import noyau, workload_preparation
 
 import hashlib
 import json
@@ -36,7 +36,7 @@ from .slurm import JobSpec, TERMINAL_STATES, parse_pipe_table, plan_job, summari
 from .ssh import SSHError, SSHTimeout, session
 from .outils_contexte import romeo_status
 from .noyau import (
-    Context, MAX_WAIT_SECONDS, report_progress_from_thread,
+    MAX_WAIT_SECONDS,
     MUTATING,
     READ_ONLY,
     _NOM_ENCHAINEMENT,
@@ -521,18 +521,19 @@ def list_jobs(limit: int = 15) -> dict[str, Any]:
 @outil(
     annotations=READ_ONLY,
     description=(
-        "Attend brievement qu'un job se termine (plafond strict {} s) et notifie la progression "
-        "a chaque sondage. Pour un job long, reviens plutot interroger job_status.".format(MAX_WAIT_SECONDS)
+        "Attend qu'un job se termine, avec un plafond strict (600 s). Utilise-le "
+        "seulement pour un job court : sinon reviens interroger job_status."
     ),
 )
 def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10,
-                 ctx: Context | None = None) -> dict[str, Any]:
+                 ctx: noyau.Context | None = None) -> dict[str, Any]:
     """Sondage borne. Ne sequestre jamais le modele plus de MAX_WAIT_SECONDS."""
     jid = str(job_id).strip()
     budget = max(10, min(int(timeout_seconds), MAX_WAIT_SECONDS))
     interval = max(5, min(int(poll_seconds), 60))
     started = time.monotonic()
     deadline = started + budget
+
     last: dict = {}
     while time.monotonic() < deadline:
         last = job_status(jid)
@@ -541,13 +542,19 @@ def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10
         if last.get("finished"):
             last["waited_seconds"] = round(time.monotonic() - started, 1)
             return last
-        report_progress_from_thread(ctx, round(min(time.monotonic() - started, budget), 1), budget,
-                                    "job {} : {}".format(jid, last.get("state") or "etat inconnu"))
+        # Sans effet si le client n'a fourni aucun jeton de progression.
+        noyau.report_progress_from_thread(
+            ctx, min(time.monotonic() - started, budget), budget,
+            "job {} : {}".format(jid, last.get("state")),
+        )
         time.sleep(min(interval, max(1, deadline - time.monotonic())))
+
     last["ok"] = True
     last["timed_out"] = True
-    last["note"] = ("le job tourne toujours apres {} s d'attente. Ce n'est pas une erreur : "
-                    "reviens interroger job_status plus tard.".format(budget))
+    last["note"] = (
+        "le job tourne toujours apres {} s d'attente. Ce n'est pas une erreur : "
+        "reviens interroger job_status plus tard.".format(budget)
+    )
     return last
 
 # =============================================================================
