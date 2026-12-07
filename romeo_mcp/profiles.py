@@ -52,20 +52,20 @@ ESSENTIAL_TOOLS = frozenset({
 
 
 def _flag_failure(result):
-    """Un echec metier (ok: false) devient isError=true, avec le meme JSON.
+    """Un echec d'execution (ok: false avec error) devient isError=true, avec le meme JSON.
 
     Les outils ne levent jamais : sans ce drapeau, les clients et hooks qui
     se fient a isError comptent un refus comme un succes.
+
+    Seul structuredContent est lu : c'est ce que rend tout outil enregistre
+    par @outil. Un ok: false sans error est un verdict lu avec succes (code
+    de sortie non nul de login_command_run, controle en echec, observation
+    absente) : l'appel a abouti et son resultat reste isError=false.
     """
     if not isinstance(result, CallToolResult) or result.is_error:
         return result
     payload = result.structured_content
-    if payload is None and len(result.content) == 1 and isinstance(result.content[0], TextContent):
-        try:
-            payload = json.loads(result.content[0].text)
-        except ValueError:
-            return result
-    if isinstance(payload, dict) and payload.get("ok") is False:
+    if isinstance(payload, dict) and payload.get("ok") is False and "error" in payload:
         return result.model_copy(update={"is_error": True})
     return result
 
