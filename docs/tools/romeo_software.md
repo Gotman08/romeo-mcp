@@ -19,7 +19,7 @@ Interroge le catalogue logiciel de l’architecture choisie, mis en cache par le
 | Paramètre | Type | Obligatoire | Défaut | Explication |
 |---|---|---|---|---|
 | `search` | `str` | Non | `""` | Filtre de recherche dans le catalogue logiciel ou les modules. |
-| `arch` | `str` | Non | `"armgpu"` | Architecture cible : x64cpu ou armgpu. null laisse la préparation la déduire lorsque l’outil l’accepte. |
+| `arch` | `str` | Non | `"armgpu"` | Catalogue Spack à interroger : armgpu ou x64cpu, sans alias. Les catalogues diffèrent : chercher dans celui de l’architecture du job. |
 | `limit` | `int` | Non | `40` | Nombre maximal d’entrées ou de lignes à restituer. |
 | `max_age_seconds` | `int` | Non | `300` | Âge maximal du catalogue conservé en cache ; `0` demande une nouvelle lecture. |
 | `refresh` | `bool` | Non | `false` | Forcer une nouvelle lecture du catalogue, indépendamment de son âge. |
@@ -56,7 +56,7 @@ La capture du catalogue JSON, dépendances incluses, est plafonnée à 8 Mio de 
 
 [`job_prepare`](job_prepare.md) · [`python_env_prepare`](python_env_prepare.md) · [`romeo_modules`](romeo_modules.md)
 
-[Code de l’outil](../../romeo_mcp/outils_contexte.py#L251) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
+[Code de l’outil](../../romeo_mcp/outils_contexte.py#L276) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 
 ---
 

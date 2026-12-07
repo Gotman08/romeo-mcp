@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from typing import Any
 import unittest
 from unittest.mock import patch
 
@@ -479,7 +480,9 @@ class Admission(unittest.IsolatedAsyncioTestCase):
             entered.set()
             await release.wait()
         server = ProfiledServer(name='isolated-profile-change')
-        context = SimpleNamespace(session=SimpleNamespace(send_tool_list_changed=notify))
+        async def publish():
+            pass
+        context = SimpleNamespace(notify_tools_changed=publish, session=SimpleNamespace(send_tool_list_changed=notify))
         with patch.object(discovery, 'server', server):
             first = asyncio.create_task(discovery.tool_profile_set('expert', context))
             try:
@@ -546,6 +549,34 @@ class Admission(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server._active_calls, 0)
         await server.call_tool('controlled', {'number': 3})
         self.assertEqual(calls, [1, 3])
+
+
+class FailureFlag(unittest.IsolatedAsyncioTestCase):
+    async def test_only_a_structured_failure_with_error_sets_is_error(self):
+        refusal = {'ok': False, 'error': 'refus metier'}
+        def failing() -> dict[str, Any]:
+            return refusal
+        def working() -> dict[str, Any]:
+            return {'ok': True}
+        def verdict() -> dict[str, Any]:
+            return {'ok': False, 'exit_code': 1, 'output': ''}
+        def text():
+            return json.dumps(refusal)
+        def listed() -> list:
+            return [refusal]
+        server = ProfiledServer(name='isolated-failure-flag')
+        for tool in (failing, working, verdict):
+            server.add_tool(tool, structured_output=True)
+        server.add_tool(text)
+        server.add_tool(listed)
+        failed = await server.call_tool('failing', {})
+        self.assertTrue(failed.is_error)
+        self.assertEqual(failed.structured_content, refusal)
+        self.assertEqual(json.loads(failed.content[0].text), refusal)
+        for name in ('working', 'verdict', 'text', 'listed'):
+            with self.subTest(tool=name):
+                self.assertFalse((await server.call_tool(name, {})).is_error)
+        self.assertEqual((await server.call_tool('verdict', {})).structured_content['exit_code'], 1)
 
 
 if __name__ == '__main__':

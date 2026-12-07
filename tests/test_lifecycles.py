@@ -42,10 +42,100 @@ class Contracts(unittest.TestCase):
         for name, tool in tools.items():
             if name.endswith('_prepare'):
                 self.assertNotIn('confirm', tool.input_schema['properties'])
-        self.assertTrue(tools['file_replace'].annotations.destructive_hint)
+        for name in ('file_replace', 'cancel_job', 'service_stop', 'romeollm_stop'):
+            self.assertTrue(tools[name].annotations.destructive_hint, name)
+            self.assertFalse(tools[name].annotations.read_only_hint, name)
         for name in ('sbatch_validate', 'sbatch_check_paths', 'plan_get', 'service_status', 'service_connection_info', 'job_report_get'):
             self.assertTrue(tools[name].annotations.read_only_hint)
         self.assertEqual(set(tools['job_report_export'].input_schema['properties']), {'report_id', 'output_dir'})
+
+    def test_job_parameters_are_documented_and_enums_stay_schema_hints(self):
+        from romeo_mcp import cluster, parametres, slurm, templates
+        self.assertEqual(set(parametres.ARCHS), set(cluster._ARCH_ALIASES.values()))
+        self.assertEqual(parametres.PARTITIONS, tuple(cluster.PARTITIONS))
+        self.assertEqual(parametres.DISTRIBUTED, templates.FAMILLES_DISTRIBUEES)
+        self.assertEqual(parametres.OMP_PLACES, slurm.OMP_PLACES)
+        self.assertEqual(parametres.OMP_PROC_BIND, slurm.OMP_PROC_BIND)
+        with patch.object(noyau.server, 'tool_profile', 'expert'):
+            tools = {t.name: t for t in asyncio.run(noyau.server.list_tools())}
+        props = tools['job_prepare'].input_schema['properties']
+        for name in ('time_limit', 'mem_gb', 'arch', 'partition', 'distributed', 'modules',
+                     'spack_packages', 'cpu_bind', 'gpu_bind', 'omp_places', 'omp_proc_bind', 'mpi_environment'):
+            self.assertTrue(props[name].get('description'), name)
+        # null reste valide face au schema publie : l'enum porte sur la branche chaine.
+        for name, values in (('arch', parametres.ARCHS), ('partition', parametres.PARTITIONS),
+                             ('distributed', parametres.DISTRIBUTED)):
+            self.assertNotIn('enum', props[name])
+            self.assertEqual(props[name]['anyOf'], [{'enum': list(values), 'type': 'string'}, {'type': 'null'}])
+        self.assertEqual(props['omp_places']['enum'], list(parametres.OMP_PLACES))
+        self.assertEqual(props['omp_proc_bind']['enum'], list(parametres.OMP_PROC_BIND))
+        self.assertEqual(props['time_limit']['default'], '1h')
+        self.assertEqual(tools['romeo_software'].input_schema['properties']['arch']['enum'], list(parametres.ARCHS))
+        self.assertEqual(tools['job_array_prepare'].input_schema['properties']['arch'], props['arch'])
+
+        def call(name, **arguments):
+            base = {'name': 'fictional', 'command': 'true'} if name == 'job_prepare' else {}
+            with patch.object(noyau.server, 'tool_profile', 'expert'):
+                return asyncio.run(noyau.server.call_tool(name, {**base, **arguments})).structured_content
+        prepared = lambda *args: args[-1]
+        with patch.object(cluster, 'DEFAULT_ACCOUNT', 'fictional'), patch.object(jobs, 'session'),                 patch.object(jobs, '_contexte_chemins', return_value=('/home/test', '/scratch/test', {}, None)),                 patch.object(jobs, '_prepare_submission', prepared):
+            # Comme avant les enums : chaine vide = parametre omis, alias et casse acceptes.
+            omitted = call('job_prepare', arch='', partition='', distributed='')['resolved']
+            self.assertEqual((omitted['arch'], omitted['partition'], omitted['distributed']), ('x64cpu', 'instant', ''))
+            self.assertEqual(call('job_prepare', arch=' ARM ')['resolved']['arch'], 'armgpu')
+            self.assertEqual(call('job_prepare', distributed='MPI')['resolved']['distributed'], 'mpi')
+            # Un refus nomme la valeur recue et les valeurs admises, pas « N erreur(s) d'arguments ».
+            for arguments, expected in (
+                    ({'arch': 'sparc'}, ("'sparc'", 'x64cpu', 'armgpu')),
+                    ({'partition': 'Short'}, ("partition inconnue : 'Short'", 'instant, short, long')),
+                    ({'distributed': 'pvm'}, ("'pvm'", 'mpi, openmp, ddp')),
+                    ({'omp_places': 'Cores'}, ("omp_places inconnu : 'Cores'", 'cores, threads, sockets')),
+                    ({'omp_proc_bind': 'yes'}, ("omp_proc_bind inconnu : 'yes'", 'false, true, master, close, spread')),
+                    ({'mem_gb': 0}, ('mem_gb doit valoir au moins 1',))):
+                refused = call('job_prepare', **arguments)
+                self.assertFalse(refused['ok'], arguments)
+                for part in expected:
+                    self.assertIn(part, refused['error'], arguments)
+        with patch('romeo_mcp.outils_contexte.session'):
+            refused = call('romeo_software', arch='sparc')
+        self.assertFalse(refused['ok'])
+        self.assertIn("architecture inconnue : 'sparc'. Valeurs : x64cpu, armgpu.", refused['error'])
+
+    def test_wait_for_job_reports_progress_through_the_sdk(self):
+        from mcp.client import Client
+        pause = jobs.time.sleep
+        seen = []
+
+        async def follow(progress, total, message):
+            seen.append((progress, total, message))
+
+        async def call(callback):
+            states = iter([{'ok': True, 'finished': False, 'state': 'PENDING'},
+                           {'ok': True, 'finished': False, 'state': 'RUNNING'},
+                           {'ok': True, 'finished': True, 'state': 'COMPLETED'}])
+            with patch.object(noyau.server, 'tool_profile', 'full'), \
+                 patch.object(jobs, 'job_status', side_effect=lambda *a, **k: next(states)), \
+                 patch.object(jobs.time, 'sleep', side_effect=lambda seconds: pause(0.05)):
+                async with Client(noyau.server) as client:
+                    schema = next(t for t in (await client.list_tools()).tools if t.name == 'wait_for_job').input_schema
+                    result = await client.call_tool('wait_for_job', {'job_id': '42', 'timeout_seconds': 30},
+                                                    progress_callback=callback)
+            return set(schema['properties']), result.structured_content
+
+        properties, followed = asyncio.run(call(follow))
+        self.assertEqual(properties, {'job_id', 'timeout_seconds', 'poll_seconds'})
+        self.assertEqual((followed['ok'], followed['finished'], followed['state']), (True, True, 'COMPLETED'))
+        self.assertEqual([(total, message) for _, total, message in seen],
+                         [(30, 'job 42 : PENDING'), (30, 'job 42 : RUNNING')])
+        self.assertTrue(0 <= seen[0][0] < seen[1][0] <= 30, seen)
+        # Sans jeton de progression, le meme appel rend le meme resultat.
+        del seen[:]
+        _, silent = asyncio.run(call(None))
+        self.assertEqual({**silent, 'waited_seconds': 0}, {**followed, 'waited_seconds': 0})
+        # Sans contexte, ou hors d'un fil de travail anyio, la progression est ignoree.
+        self.assertFalse(noyau.report_progress_from_thread(None, 1, 2))
+        self.assertFalse(noyau.report_progress_from_thread(SimpleNamespace(report_progress=follow), 1, 2))
+        self.assertEqual(seen, [])
 
     def test_expert_is_discovery_only_and_full_has_no_escape_hatches(self):
         with patch.object(noyau.server, 'tool_profile', 'full'):

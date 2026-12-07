@@ -20,7 +20,7 @@ Valide toutes les étapes, leurs ressources et leur graphe de dépendances avant
 |---|---|---|---|---|
 | `name` | `str` | Oui | — | Nom du job ou de l’opération. |
 | `stages` | `list[dict]` | Oui | — | Étapes du pipeline, avec name, command et leurs dépendances. |
-| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu. null laisse la préparation la déduire lorsque l’outil l’accepte. |
+| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu, les deux valeurs publiées dans le schéma. null ou une chaîne vide laisse la préparation la déduire : armgpu si des GPU sont demandés, sinon x64cpu avec un avertissement. |
 | `spack_packages` | `list[str] \| None` | Non | `null` | Spécifications Spack à charger pour l’architecture du job. |
 | `modules` | `list[str] \| None` | Non | `null` | Environment Modules à charger dans le job, si nécessaires. |
 
@@ -75,7 +75,7 @@ stages accepte de 1 à 32 étapes. Chaque étape exige un name unique et une com
 
 [`plan_get`](plan_get.md) · [`job_pipeline_submit`](job_pipeline_submit.md) · [`job_array_prepare`](job_array_prepare.md)
 
-[Code de l’outil](../../romeo_mcp/outils_calcul.py#L1004) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
+[Code de l’outil](../../romeo_mcp/outils_calcul.py#L1090) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 
 ---
 

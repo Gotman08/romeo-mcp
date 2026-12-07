@@ -5,11 +5,58 @@
 <details>
 <summary>Sommaire de cette page</summary>
 
+- [1.6.0](#160)
 - [1.5.0](#150)
 - [1.4.0](#140)
 - [1.3.0](#130)
 
 </details>
+
+## 1.6.0
+
+Cette version réduit les requêtes envoyées au contrôleur Slurm de ROMEO, partagé
+par tous ses utilisateurs. Le détail des règles figure dans
+[Ménager le contrôleur Slurm](docs/observability.md#ménager-le-contrôleur-slurm).
+
+### Moins de requêtes Slurm
+
+- `job_status` lit un job en attente avec un seul `squeue` : le démarrage estimé (`%S`) et les ressources demandées (`cpus`, `min_memory`) font partie du même relevé, au lieu d’un second `squeue --start` à chaque lecture.
+- `wait_for_job` sonde au plus toutes les 30 s, puis espace ses lectures (×1,5 jusqu’à 120 s) et lit une dernière fois à l’échéance. Seule sa première lecture peut reprendre une observation récente ; les suivantes interrogent Slurm. Attendre dix minutes coûte huit lectures, contre 120 auparavant au rythme minimal de 5 s.
+- `romeo_status` lit nœuds et partitions avec un seul `sinfo` au lieu de deux. Demandé sans la file personnelle (`include_queue=false`), il réutilise par défaut un relevé de moins de 30 s, et un relevé avec file sert aussi cette demande. Avec la file personnelle, la lecture reste actuelle par défaut, pour qu’un job soumis ou annulé à l’instant y figure ; le cache y demeure sur demande (`max_age_seconds`). `romeo_selfcheck` remplace ses trois `sinfo` par un seul.
+- `suggest_submission_slot` ne lit plus la file personnelle (le `sshare` du relevé reste émis) et réutilise pendant 60 s la vue du parc et la file PENDING de tout le cluster, sa requête la plus coûteuse. `queue_observation` indique ce qui venait du cache.
+- `job_system_health` reprend cœurs et mémoire du relevé de `job_status` au lieu d’un second `squeue`. `job_energy_footprint` relit `scontrol show config` au plus une fois par heure.
+
+### Observations réutilisées
+
+- `job_status` accepte `max_age_seconds` (20 s par défaut, jusqu’à 300, `0` pour relire). Une observation plus récente est rendue avec `cached=true`, son âge et `current_state_observed=false`. Le registre local étant partagé, plusieurs sessions MCP qui suivent le même job ne multiplient plus les lectures.
+- Un état définitif (`COMPLETED`, `FAILED`, `CANCELLED`, `TIMEOUT`, `OUT_OF_MEMORY`, `DEADLINE`) n’est plus relu. `PREEMPTED`, `NODE_FAIL` et `BOOT_FAIL` restent relus, car Slurm peut remettre le job en file. `job_efficiency` réutilise de même un relevé définitif dont la mémoire des étapes est connue ; `refresh=true` force la lecture.
+- `cancel_job`, `job_checkpoint_request` et `service_stop` invalident les observations du job et de tout son tableau : la lecture suivante interroge Slurm.
+- La suite hors ligne `slurm-economy` exécute les commandes exactes du serveur sous Bash et compte chaque appel Slurm émis.
+
+### RomeoLLMTool
+
+- Avant un lancement, un avertissement rappelle la petite taille du `/tmp` des nœuds.
+
+### Dépendances
+
+- Le SDK Python `mcp` est requis en version 2.3.0 au moins (`mcp>=2.3.0,<3`), celle que le verrou installe déjà. Le workflow `Verifications` tourne aussi chaque lundi avec la dernière `mcp<3`, pour signaler une version du SDK qui casse le serveur même sans push.
+
+### Protocole MCP
+
+- Un refus ou un échec d’exécution, rendu avec `ok=false` et un champ `error`, porte désormais `isError=true` dans le résultat MCP. Le JSON est inchangé : seuls les clients et hooks qui lisent `isError` voient la différence, par exemple un `job_submit` refusé sans `confirm=true`.
+- Un `ok=false` sans `error` reste `isError=false` : c’est un constat lu avec succès, comme un code de sortie non nul de `login_command_run` ou une observation absente de `job_observation_get`.
+- `tool_profile_set` annonce aussi le changement de catalogue sur les flux `subscriptions/listen` : un client connecté en révision 2026-07-28 ne recevait rien, le SDK `mcp` 2.x écartant `notifications/tools/list_changed` sur ces connexions. Les sessions ouvertes par `initialize` reçoivent la notification comme avant. `client_notified` indique que l’annonce a été émise, pas qu’un client l’a reçue, et un échec d’émission est journalisé sur stderr au lieu d’être ignoré.
+- `cancel_job` et `service_stop` sont annoncés comme destructifs (`destructiveHint=true`), comme `romeollm_stop` : tous deux envoient un `scancel` qui interrompt le calcul ou le service en cours. Leur description précise que l’arrêt est irréversible et qu’aucun fichier n’est supprimé.
+
+### Paramètres des outils de calcul
+
+- `job_prepare`, `job_array_prepare`, `job_resilient_prepare` et `job_pipeline_prepare` décrivent dans leur schéma `time_limit`, `mem_gb`, `arch`, `partition`, `distributed`, `modules`, `spack_packages`, `cpu_bind`, `gpu_bind`, `omp_places`, `omp_proc_bind` et `mpi_environment`. `romeo_software` décrit `arch`.
+- Le schéma publie les valeurs de `arch` (`x64cpu`, `armgpu`), `partition`, `distributed`, `omp_places` et `omp_proc_bind`. Ces listes guident le client sans durcir le serveur : les alias d’architecture, la casse et la chaîne vide (paramètre omis) sont acceptés comme en 1.5.0, et un refus garde son message métier.
+- Une valeur inconnue de `omp_places` ou `omp_proc_bind` est refusée avec le nom du paramètre, la valeur reçue et les valeurs admises, au lieu de « Placement OpenMP invalide ».
+
+### Suivi des jobs
+
+- `wait_for_job` émet une notification `notifications/progress` après chaque lecture qui trouve le job encore actif (temps écoulé sur le délai, état observé), si le client fournit un jeton de progression. Sans jeton, rien ne change. Le plafond de 600 s est inchangé : la progression informe le client, elle n’allonge pas l’attente.
 
 ## 1.5.0
 

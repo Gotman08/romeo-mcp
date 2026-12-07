@@ -54,7 +54,7 @@ class ObservableTests(unittest.TestCase):
         self.assertTrue(response["ok"], response)
         self.assertFalse(response["result_validated"])
         with patch.object(jobs, "_sh", side_effect=SSHError("disconnected")):
-            failed = jobs.job_status("12")
+            failed = jobs.job_status("12", max_age_seconds=0)
         self.assertFalse(failed["ok"])
         self.assertEqual(failed["last_observation"]["result"]["state"], "RUNNING")
         self.assertFalse(failed["current_state_observed"])
@@ -88,7 +88,7 @@ class ObservableTests(unittest.TestCase):
         for field,expected in [("afterok:11(unfulfilled)","afterok:11(unfulfilled)"),("(null)","")]:
             reply=Result(0,"###LIVE\n12|test|cpu|PENDING|0:00|5:00|1|Dependency|"+field+"\n",0)
             with patch.object(jobs,"_sh",return_value=reply) as read:
-                response=jobs.job_status("12")
+                response=jobs.job_status("12",max_age_seconds=0)
             self.assertEqual(response["dependencies_remaining"],expected)
             read.assert_called_once()
             self.assertIn("%E",read.call_args.args[1])

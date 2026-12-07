@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import offline  # noqa: F401,E402
 import test_job_io as io  # noqa: E402
 from romeo_mcp import plans, workload_preparation, noyau, outils_calcul as jobs, outils_donnees as data, outils_mesure as measure  # noqa: E402
+from romeo_mcp import outils_execution as execution  # noqa: E402
 from romeo_mcp import server as assembled  # noqa: F401,E402
 from romeo_mcp.registry import Registry  # noqa: E402
 from romeo_mcp.ssh import Result, SSHTimeout  # noqa: E402
@@ -36,6 +37,7 @@ class ToolContractTests(unittest.TestCase):
                     async with ClientSession(read, write) as client:
                         await client.initialize()
                         response = await client.call_tool("job_prepare", {"name": "protocol", "command": "hostname"})
+                        self.assertFalse(response.is_error)
                         preview = json.loads(response.content[0].text)
                         self.assertTrue(preview["ok"], preview)
                         self.assertFalse(preview["submitted"])
@@ -44,6 +46,8 @@ class ToolContractTests(unittest.TestCase):
                         payload = json.loads(refused.content[0].text)
                         self.assertFalse(payload["ok"])
                         self.assertIn("confirm=true", payload["error"])
+                        self.assertTrue(refused.is_error)
+                        self.assertEqual(refused.structured_content, payload)
                         missing = await client.call_tool("job_log_search", {"job_id": "123"})
                         self.assertTrue(missing.is_error)
                         service = await client.call_tool("service_prepare", {"config": {
@@ -55,6 +59,16 @@ class ToolContractTests(unittest.TestCase):
                             "service": "tensorboard", "env_path": "/scratch_p/student/venv"}})
                         self.assertTrue(invalid.is_error)
         asyncio.run(exercise())
+
+    def test_nonzero_exit_is_a_verdict_while_a_refusal_is_an_error(self):
+        connection = SimpleNamespace(home="/home/user", scratch="/scratch_p/student", path_aliases=[])
+        with patch.object(execution, "session", return_value=connection),                 patch.object(execution, "_sh", return_value=Result(1, "", 0.1)):
+            ran = asyncio.run(noyau.server.call_tool("login_command_run", {"command": "grep absent notes.txt"}))
+            refused = asyncio.run(noyau.server.call_tool("login_command_run", {"command": "make -j 8"}))
+        self.assertEqual((ran.structured_content["ok"], ran.structured_content["exit_code"]), (False, 1))
+        self.assertFalse(ran.is_error)
+        self.assertTrue(refused.structured_content["refused"])
+        self.assertTrue(refused.is_error)
 
     def test_catalog_exposes_separate_actions_and_correct_effects(self):
         with patch.object(noyau.server, "tool_profile", "full"):

@@ -20,19 +20,19 @@ Valide les ressources et génère le script du calcul sans le soumettre. Les opt
 |---|---|---|---|---|
 | `name` | `str` | Oui | — | Nom du job ou de l’opération. |
 | `command` | `str` | Oui | — | Commande de calcul à inscrire dans le script du job. |
-| `time_limit` | `str` | Non | `"1h"` | Durée maximale, par exemple 1m, 1h ou 2h. |
+| `time_limit` | `str` | Non | `"1h"` | Durée maximale, en chaîne : 30m, 2h, 1d, 1:30:00, 2-00:00:00 ou des minutes ("90"). La partition en est déduite. |
 | `nodes` | `int` | Non | `1` | Nombre de nœuds du calcul. |
 | `ntasks_per_node` | `int` | Non | `1` | Nombre de tâches Slurm par nœud. |
 | `cpus_per_task` | `int` | Non | `1` | Nombre de cœurs réservés par tâche. |
 | `gpus_per_node` | `int` | Non | `0` | Nombre de GPU à réserver par nœud ; 0 pour un calcul sans GPU. |
 | `mem_gb` | `int \| None` | Non | `null` | Mémoire demandée en Go ; null laisse appliquer les règles de préparation. |
-| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu. null laisse la préparation la déduire lorsque l’outil l’accepte. |
-| `partition` | `str \| None` | Non | `null` | Partition explicite ; null laisse le serveur la déduire de la durée. |
+| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu, les deux valeurs publiées dans le schéma. null ou une chaîne vide laisse la préparation la déduire : armgpu si des GPU sont demandés, sinon x64cpu avec un avertissement. |
+| `partition` | `str \| None` | Non | `null` | Partition explicite : instant, short ou long ; null ou une chaîne vide laisse le serveur la déduire de la durée. |
 | `modules` | `list[str] \| None` | Non | `null` | Environment Modules à charger dans le job, si nécessaires. |
 | `spack_packages` | `list[str] \| None` | Non | `null` | Spécifications Spack à charger pour l’architecture du job. |
 | `workdir` | `str \| None` | Non | `null` | Répertoire de travail distant autorisé ; null utilise le dossier prévu par la préparation. |
 | `array` | `str \| None` | Non | `null` | Expression de tableau Slurm si un tableau est fourni directement. |
-| `distributed` | `str \| None` | Non | `null` | Mode de lancement distribué, notamment mpi ou pytorch. |
+| `distributed` | `str \| None` | Non | `null` | Mode de lancement : mpi, openmp, ou un lanceur PyTorch multi-GPU (ddp, accelerate, deepspeed, srun). null ou une chaîne vide : commande séquentielle. |
 | `container` | `str \| None` | Non | `null` | Image Apptainer à utiliser pour le calcul, si nécessaire. |
 | `redirect_caches` | `bool` | Non | `false` | Déplacer les caches applicatifs pris en charge vers le scratch. |
 | `nccl_debug` | `bool` | Non | `false` | Activer les diagnostics NCCL pour une charge qui l’utilise. |
@@ -45,8 +45,8 @@ Valide les ressources et génère le script du calcul sans le soumettre. Les opt
 | `reservation` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `gpus_per_task` | `int` | Non | `0` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `gpu_bind` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `omp_places` | `str` | Non | `"cores"` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `omp_proc_bind` | `str` | Non | `"close"` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `omp_places` | `str` | Non | `"cores"` | OMP_PLACES : cores, threads ou sockets. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `omp_proc_bind` | `str` | Non | `"close"` | OMP_PROC_BIND : false, true, master, close ou spread. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `mpi_environment` | `dict \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 
 Les paramètres facultatifs peuvent être omis. `null` n’est accepté que pour les types indiquant `None`.
@@ -82,7 +82,7 @@ Le projet Slurm doit être configuré. Un aperçu hors ligne aux chemins illustr
 
 [`plan_get`](plan_get.md) · [`job_submit`](job_submit.md) · [`sbatch_validate`](sbatch_validate.md)
 
-[Code de l’outil](../../romeo_mcp/outils_calcul.py#L90) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
+[Code de l’outil](../../romeo_mcp/outils_calcul.py#L98) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 
 ---
 

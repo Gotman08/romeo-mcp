@@ -7,6 +7,7 @@ from mcp.server.mcpserver.utilities.func_metadata import FuncMetadata
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 import json
+import logging
 import threading
 import asyncio
 import functools
@@ -14,6 +15,8 @@ import anyio
 
 from .config import setting
 from .errors import bounded_message
+
+_LOG = logging.getLogger(__name__)
 
 
 class _BoundedArguments(FuncMetadata):
@@ -51,10 +54,52 @@ ESSENTIAL_TOOLS = frozenset({
 })
 
 
+def _flag_failure(result):
+    """Un echec d'execution (ok: false avec error) devient isError=true, avec le meme JSON.
+
+    Les outils ne levent jamais : sans ce drapeau, les clients et hooks qui
+    se fient a isError comptent un refus comme un succes.
+
+    Seul structuredContent est lu : c'est ce que rend tout outil enregistre
+    par @outil. Un ok: false sans error est un verdict lu avec succes (code
+    de sortie non nul de login_command_run, controle en echec, observation
+    absente) : l'appel a abouti et son resultat reste isError=false.
+    """
+    if not isinstance(result, CallToolResult) or result.is_error:
+        return result
+    payload = result.structured_content
+    if isinstance(payload, dict) and payload.get("ok") is False and "error" in payload:
+        return result.model_copy(update={"is_error": True})
+    return result
+
+
 def validate_profile(value: str) -> str:
     if value not in PROFILES:
         raise ValueError("Profil d'outils inconnu : choisir essential, full ou expert.")
     return value
+
+
+async def notify_tools_changed(ctx) -> bool:
+    """Annonce tools/list_changed par les deux voies du SDK 2.x.
+
+    `ctx.notify_tools_changed()` publie l'evenement aux flux
+    `subscriptions/listen` ouverts (spec 2026-07-28), ou le SDK ecarte la
+    notification de session. `send_tool_list_changed()` reste la voie des
+    sessions ouvertes par `initialize`. Chaque echec est journalise (stderr en
+    stdio). Rend True si une voie au moins a emis sans erreur : ce n'est pas un
+    accuse de reception, le SDK ne dit pas si un client ecoute.
+    """
+    if ctx is None:
+        return False
+    emitted = False
+    for channel, send in (("subscriptions/listen", lambda: ctx.notify_tools_changed()),
+                          ("session", lambda: ctx.session.send_tool_list_changed())):
+        try:
+            await send()
+            emitted = True
+        except Exception as exc:  # le changement de profil reste applique
+            _LOG.warning("tools/list_changed non emis par %s : %s", channel, type(exc).__name__)
+    return emitted
 
 
 class ProfiledServer(MCPServer):
@@ -133,7 +178,7 @@ class ProfiledServer(MCPServer):
     async def _execute_tool(self, name, arguments, context, read_only):
         # Borne aussi le nom d'un outil inconnu et les autres ToolError du SDK.
         try:
-            return await super().call_tool(name, arguments, context)
+            return _flag_failure(await super().call_tool(name, arguments, context))
         except ToolError as exc:
             return CallToolResult(content=[TextContent(type="text", text=bounded_message(str(exc)))],
                                   is_error=True)

@@ -22,11 +22,11 @@ Crée une tâche Slurm par chaîne de parameters. Chaque tâche retrouve sa vale
 | `command` | `str` | Oui | — | Commande de calcul à inscrire dans le script du job. |
 | `parameters` | `list[str]` | Oui | — | Une chaîne par tâche du tableau ; rendue au programme via $PARAMS. |
 | `max_concurrent` | `int` | Non | `4` | Nombre maximal de tâches du tableau exécutées simultanément. |
-| `time_limit` | `str` | Non | `"1h"` | Durée maximale, par exemple 1m, 1h ou 2h. |
+| `time_limit` | `str` | Non | `"1h"` | Durée maximale, en chaîne : 30m, 2h, 1d, 1:30:00, 2-00:00:00 ou des minutes ("90"). La partition en est déduite. |
 | `cpus_per_task` | `int` | Non | `1` | Nombre de cœurs réservés par tâche. |
 | `gpus_per_node` | `int` | Non | `0` | Nombre de GPU à réserver par nœud ; 0 pour un calcul sans GPU. |
 | `mem_gb` | `int \| None` | Non | `null` | Mémoire demandée en Go ; null laisse appliquer les règles de préparation. |
-| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu. null laisse la préparation la déduire lorsque l’outil l’accepte. |
+| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu, les deux valeurs publiées dans le schéma. null ou une chaîne vide laisse la préparation la déduire : armgpu si des GPU sont demandés, sinon x64cpu avec un avertissement. |
 | `modules` | `list[str] \| None` | Non | `null` | Environment Modules à charger dans le job, si nécessaires. |
 | `spack_packages` | `list[str] \| None` | Non | `null` | Spécifications Spack à charger pour l’architecture du job. |
 | `workdir` | `str \| None` | Non | `null` | Répertoire de travail distant autorisé ; null utilise le dossier prévu par la préparation. |
@@ -67,7 +67,7 @@ Le fichier de paramètres et le script sont figés dans le plan. Choisir des nom
 
 [`plan_get`](plan_get.md) · [`job_array_submit`](job_array_submit.md) · [`job_log_tail`](job_log_tail.md)
 
-[Code de l’outil](../../romeo_mcp/outils_calcul.py#L563) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
+[Code de l’outil](../../romeo_mcp/outils_calcul.py#L630) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 
 ---
 

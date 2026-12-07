@@ -4,6 +4,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # Chaque lundi : l'installation n'epingle pas `mcp`, donc ce passage teste la
+  # derniere `mcp<3` meme sans push. Un echec rend le run rouge et previent le
+  # proprietaire ; rien n'en depend. GitHub suspend ce declencheur apres
+  # 60 jours sans activite sur le depot.
+  schedule:
+    - cron: '17 5 * * 1'
 
 permissions:
   contents: read
@@ -33,6 +39,8 @@ jobs:
         run: python -m build
 
   terminal:
+    # Le passage hebdomadaire ne vise que les dependances Python.
+    if: github.event_name != 'schedule'
     name: Terminal Ratatui (${{ matrix.os }}, ${{ matrix.rust }})
     runs-on: ${{ matrix.os }}
     strategy:
