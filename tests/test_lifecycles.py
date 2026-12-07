@@ -59,7 +59,7 @@ class Contracts(unittest.TestCase):
             states = iter([{'ok': True, 'finished': False, 'state': 'PENDING'},
                            {'ok': True, 'finished': False, 'state': 'RUNNING'},
                            {'ok': True, 'finished': True, 'state': 'COMPLETED'}])
-            with patch.object(noyau.server, 'tool_profile', 'full'),                     patch.object(jobs, 'job_status', side_effect=lambda jid: next(states)),                     patch.object(jobs.time, 'sleep', side_effect=lambda seconds: pause(0.05)):
+            with patch.object(noyau.server, 'tool_profile', 'full'),                  patch.object(jobs, 'job_status', side_effect=lambda *a, **k: next(states)),                  patch.object(jobs.time, 'sleep', side_effect=lambda seconds: pause(0.05)):
                 async with Client(noyau.server) as client:
                     schema = next(t for t in (await client.list_tools()).tools if t.name == 'wait_for_job').input_schema
                     result = await client.call_tool('wait_for_job', {'job_id': '42', 'timeout_seconds': 30},
