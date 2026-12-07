@@ -18,6 +18,8 @@ import re
 import shlex
 import time
 from pathlib import Path
+import anyio
+from mcp.server.mcpserver import Context  # noqa: F401 - reexporte pour les annotations des outils
 from .profiles import ProfiledServer
 # Reexports des appuis historiques ; leur implementation ne depend plus du MCP.
 from .execution_backend import (
@@ -217,6 +219,24 @@ def outil(**options):
 #: Plafond dur d'attente synchrone : un appel d'outil ne doit jamais sequestrer
 #: le modele pendant des heures.
 MAX_WAIT_SECONDS = 600
+
+
+def report_progress_from_thread(ctx, progress: float, total: float | None = None,
+                                message: str | None = None) -> bool:
+    """Emet une progression MCP depuis le fil de travail d'un outil synchrone.
+
+    Les outils synchrones tournent dans un fil anyio (voir ProfiledServer.add_tool) :
+    la coroutine du SDK est donc renvoyee vers la boucle d'evenements. Sans
+    contexte, hors fil anyio ou si le client ne suit pas la progression, rien
+    n'est emis et l'outil continue normalement.
+    """
+    if ctx is None:
+        return False
+    try:
+        anyio.from_thread.run(ctx.report_progress, progress, total, message)
+        return True
+    except Exception:  # noqa: BLE001 - la progression est facultative
+        return False
 
 #: Nom d'un enchainement : repertoire et prefixe de ses jobs.
 _NOM_ENCHAINEMENT = re.compile(r"^[A-Za-z0-9._-]{1,48}$")

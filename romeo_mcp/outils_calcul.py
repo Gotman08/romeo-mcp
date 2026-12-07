@@ -5,7 +5,7 @@ enchainements d'etapes dependantes, et choix du creneau de soumission.
 """
 
 from __future__ import annotations
-from . import workload_preparation
+from . import noyau, workload_preparation
 from .parametres import Arch, CpuBind, Distributed, GpuBind, MemGb, Modules, MpiEnvironment, OmpPlaces, OmpProcBind, Partition, SpackPackages, TimeLimit
 import hashlib
 import json
@@ -578,7 +578,8 @@ POLL_BACKOFF = 1.5
         "plus tard."
     ),
 )
-def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = MIN_POLL_SECONDS) -> dict[str, Any]:
+def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = MIN_POLL_SECONDS,
+                 ctx: noyau.Context | None = None) -> dict[str, Any]:
     """Sondage borne et espace. Ne sequestre jamais le modele plus de MAX_WAIT_SECONDS."""
     jid = str(job_id).strip()
     budget = max(10, min(int(timeout_seconds), MAX_WAIT_SECONDS))
@@ -594,6 +595,11 @@ def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = MI
         if last.get("finished"):
             last["waited_seconds"] = round(time.monotonic() - started, 1)
             return last
+        # Sans effet si le client n'a fourni aucun jeton de progression.
+        noyau.report_progress_from_thread(
+            ctx, min(time.monotonic() - started, budget), budget,
+            "job {} : {}".format(jid, last.get("state")),
+        )
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break

@@ -48,6 +48,8 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 Le délai effectif est borné entre 10 et 600 secondes. Le premier intervalle est borné entre 30 et 120 secondes, puis multiplié par 1,5 à chaque lecture jusqu’à 120 secondes ; une dernière lecture a lieu à l’échéance. Attendre dix minutes coûte ainsi huit lectures Slurm, contre 120 avec l’ancien intervalle minimal de 5 secondes. La première lecture peut reprendre une observation de `job_status` de moins de 20 secondes ; les suivantes, dont celle de l’échéance, interrogent toujours Slurm. Pour un calcul long, consulter job_status quelques minutes plus tard.
 
+Si le client fournit un jeton de progression, une notification `notifications/progress` est émise après chaque lecture qui trouve le job encore actif : temps écoulé en secondes sur le délai effectif, et état observé. Sans jeton, rien n’est émis et le résultat est le même.
+
 ## Voir aussi
 
 [`job_status`](job_status.md) · [`job_log_tail`](job_log_tail.md)

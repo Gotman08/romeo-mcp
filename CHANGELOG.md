@@ -53,6 +53,10 @@ par tous ses utilisateurs. Le détail des règles figure dans
 - Le schéma publie les valeurs de `arch` (`x64cpu`, `armgpu`), `partition`, `distributed`, `omp_places` et `omp_proc_bind`. Ces listes guident le client sans durcir le serveur : les alias d’architecture, la casse et la chaîne vide (paramètre omis) sont acceptés comme en 1.5.0, et un refus garde son message métier.
 - Une valeur inconnue de `omp_places` ou `omp_proc_bind` est refusée avec le nom du paramètre, la valeur reçue et les valeurs admises, au lieu de « Placement OpenMP invalide ».
 
+### Suivi des jobs
+
+- `wait_for_job` émet une notification `notifications/progress` après chaque lecture qui trouve le job encore actif (temps écoulé sur le délai, état observé), si le client fournit un jeton de progression. Sans jeton, rien ne change ; les bornes de l’attente restent les mêmes.
+
 ## 1.5.0
 
 Cette version vérifie les mises à jour suivantes : une installation 1.4.0 passe
