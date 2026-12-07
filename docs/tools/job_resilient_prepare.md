@@ -27,19 +27,19 @@ Découpe un calcul long en segments reliés par des dépendances. Un signal SIGU
 | `cpus_per_task` | `int` | Non | `16` | Nombre de cœurs réservés par tâche. |
 | `gpus_per_node` | `int` | Non | `1` | Nombre de GPU à réserver par nœud ; 0 pour un calcul sans GPU. |
 | `mem_gb` | `int \| None` | Non | `null` | Mémoire demandée en Go ; null laisse appliquer les règles de préparation. |
-| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu. null laisse la préparation la déduire lorsque l’outil l’accepte. |
+| `arch` | `str \| None` | Non | `null` | Architecture cible : x64cpu ou armgpu, les deux valeurs publiées dans le schéma. null ou une chaîne vide laisse la préparation la déduire : armgpu si des GPU sont demandés, sinon x64cpu avec un avertissement. |
 | `spack_packages` | `list[str] \| None` | Non | `null` | Spécifications Spack à charger pour l’architecture du job. |
 | `stage_archive` | `str \| None` | Non | `null` | Archive de données à extraire dans /dev/shm pour le calcul. |
 | `workdir` | `str \| None` | Non | `null` | Répertoire de travail distant autorisé ; null utilise le dossier prévu par la préparation. |
 | `nodes` | `int` | Non | `1` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `ntasks_per_node` | `int` | Non | `1` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `distributed` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `distributed` | `str \| None` | Non | `null` | Mode de lancement : mpi, openmp, ddp, accelerate, deepspeed ou srun. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `cpu_bind` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `reservation` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `gpus_per_task` | `int` | Non | `0` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `gpu_bind` | `str \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `omp_places` | `str` | Non | `"cores"` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
-| `omp_proc_bind` | `str` | Non | `"close"` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `omp_places` | `str` | Non | `"cores"` | OMP_PLACES : cores, threads ou sockets. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
+| `omp_proc_bind` | `str` | Non | `"close"` | OMP_PROC_BIND : false, true, master, close ou spread. Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `mpi_environment` | `dict \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 | `checkpoint_contract` | `dict \| None` | Non | `null` | Voir le [contrat de reprise et parallelisme](../checkpoints.md). |
 

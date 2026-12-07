@@ -47,6 +47,12 @@ par tous ses utilisateurs. Le détail des règles figure dans
 - Un `ok=false` sans `error` reste `isError=false` : c’est un constat lu avec succès, comme un code de sortie non nul de `login_command_run` ou une observation absente de `job_observation_get`.
 - `tool_profile_set` annonce aussi le changement de catalogue sur les flux `subscriptions/listen` : un client connecté en révision 2026-07-28 ne recevait rien, le SDK `mcp` 2.x écartant `notifications/tools/list_changed` sur ces connexions. Les sessions ouvertes par `initialize` reçoivent la notification comme avant. `client_notified` indique que l’annonce a été émise, pas qu’un client l’a reçue, et un échec d’émission est journalisé sur stderr au lieu d’être ignoré.
 
+### Paramètres des outils de calcul
+
+- `job_prepare`, `job_array_prepare`, `job_resilient_prepare` et `job_pipeline_prepare` décrivent dans leur schéma `time_limit`, `mem_gb`, `arch`, `partition`, `distributed`, `modules`, `spack_packages`, `cpu_bind`, `gpu_bind`, `omp_places`, `omp_proc_bind` et `mpi_environment`. `romeo_software` décrit `arch`.
+- Le schéma publie les valeurs de `arch` (`x64cpu`, `armgpu`), `partition`, `distributed`, `omp_places` et `omp_proc_bind`. Ces listes guident le client sans durcir le serveur : les alias d’architecture, la casse et la chaîne vide (paramètre omis) sont acceptés comme en 1.5.0, et un refus garde son message métier.
+- Une valeur inconnue de `omp_places` ou `omp_proc_bind` est refusée avec le nom du paramètre, la valeur reçue et les valeurs admises, au lieu de « Placement OpenMP invalide ».
+
 ## 1.5.0
 
 Cette version vérifie les mises à jour suivantes : une installation 1.4.0 passe
