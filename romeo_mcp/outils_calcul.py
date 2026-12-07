@@ -5,7 +5,7 @@ enchainements d'etapes dependantes, et choix du creneau de soumission.
 """
 
 from __future__ import annotations
-from . import workload_preparation
+from . import noyau, workload_preparation
 
 import hashlib
 import json
@@ -525,12 +525,14 @@ def list_jobs(limit: int = 15) -> dict[str, Any]:
         "seulement pour un job court : sinon reviens interroger job_status."
     ),
 )
-def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10) -> dict[str, Any]:
+def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10,
+                 ctx: noyau.Context | None = None) -> dict[str, Any]:
     """Sondage borne. Ne sequestre jamais le modele plus de MAX_WAIT_SECONDS."""
     jid = str(job_id).strip()
     budget = max(10, min(int(timeout_seconds), MAX_WAIT_SECONDS))
     interval = max(5, min(int(poll_seconds), 60))
-    deadline = time.monotonic() + budget
+    started = time.monotonic()
+    deadline = started + budget
 
     last: dict = {}
     while time.monotonic() < deadline:
@@ -538,8 +540,13 @@ def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10
         if not last.get("ok"):
             return last
         if last.get("finished"):
-            last["waited_seconds"] = round(budget - (deadline - time.monotonic()), 1)
+            last["waited_seconds"] = round(time.monotonic() - started, 1)
             return last
+        # Sans effet si le client n'a fourni aucun jeton de progression.
+        noyau.report_progress_from_thread(
+            ctx, min(time.monotonic() - started, budget), budget,
+            "job {} : {}".format(jid, last.get("state")),
+        )
         time.sleep(min(interval, max(1, deadline - time.monotonic())))
 
     last["ok"] = True

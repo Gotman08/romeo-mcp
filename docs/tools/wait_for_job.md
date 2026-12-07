@@ -48,6 +48,8 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 Le délai effectif est borné entre 10 et 600 secondes, et l’intervalle entre 5 et 60 secondes. Pour un calcul long, consulter job_status ultérieurement.
 
+Si le client fournit un jeton de progression, une notification `notifications/progress` est émise après chaque lecture qui trouve le job encore actif : temps écoulé en secondes sur le délai effectif, et état observé. Sans jeton, rien n’est émis et le résultat est le même.
+
 ## Voir aussi
 
 [`job_status`](job_status.md) · [`job_log_tail`](job_log_tail.md)
