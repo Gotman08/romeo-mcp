@@ -114,7 +114,9 @@ python -m romeo_mcp serve --profile essential
 ```
 
 Pendant une conversation, l’outil `tool_profile_set({"profile": "full"})` change le
-catalogue du processus actuel et émet `notifications/tools/list_changed`.
+catalogue du processus actuel et l’annonce : par `notifications/tools/list_changed`
+pour une session ouverte par `initialize`, et sur les flux `subscriptions/listen`
+ouverts par un client en révision 2026-07-28, qui ne reçoit rien sans ce flux.
 `tool_profile_get()` consulte le profil et les outils annoncés sans modifier le catalogue. Certains clients
 gardent leur catalogue en cache : relire `tools/list` ou relancer le MCP si
 les outils avancés n’apparaissent pas.

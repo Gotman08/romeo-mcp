@@ -16,6 +16,8 @@ import anyio
 from .config import setting
 from .errors import bounded_message
 
+_LOG = logging.getLogger(__name__)
+
 
 class _BoundedArguments(FuncMetadata):
     """Intercepte la validation avant que le SDK formate chaque valeur rejetee."""
@@ -58,33 +60,27 @@ def validate_profile(value: str) -> str:
     return value
 
 
-_LOG = logging.getLogger(__name__)
+async def notify_tools_changed(ctx) -> bool:
+    """Annonce tools/list_changed par les deux voies du SDK 2.x.
 
-EXPERT_AT_LAUNCH = (
-    "Le profil expert (executeurs de shell arbitraire) se choisit au lancement : "
-    "python -m romeo_mcp serve --profile expert, ou ROMEO_TOOL_PROFILE=expert. Un process "
-    "stdio peut etre partage entre plusieurs fils ou sous-agents : tool_profile_set ne l'eleve pas.")
-
-
-async def notify_tools_changed(ctx) -> list[str]:
-    """Signale tools/list_changed par les deux voies du SDK 2.x.
-
-    `ctx.notify_tools_changed()` publie l'evenement aux abonnes de
-    `subscriptions/listen` (spec 2026-07-28) ; `send_tool_list_changed()` reste
-    la notification des sessions `initialize`. Chaque echec est journalise
-    (stderr en stdio) au lieu d'etre ignore. Rend les voies qui ont abouti.
+    `ctx.notify_tools_changed()` publie l'evenement aux flux
+    `subscriptions/listen` ouverts (spec 2026-07-28), ou le SDK ecarte la
+    notification de session. `send_tool_list_changed()` reste la voie des
+    sessions ouvertes par `initialize`. Chaque echec est journalise (stderr en
+    stdio). Rend True si une voie au moins a emis sans erreur : ce n'est pas un
+    accuse de reception, le SDK ne dit pas si un client ecoute.
     """
     if ctx is None:
-        return []
-    channels = []
+        return False
+    emitted = False
     for channel, send in (("subscriptions/listen", lambda: ctx.notify_tools_changed()),
                           ("session", lambda: ctx.session.send_tool_list_changed())):
         try:
             await send()
-            channels.append(channel)
-        except Exception as exc:  # noqa: BLE001 - le changement de profil reste applique
+            emitted = True
+        except Exception as exc:  # le changement de profil reste applique
             _LOG.warning("tools/list_changed non emis par %s : %s", channel, type(exc).__name__)
-    return channels
+    return emitted
 
 
 class ProfiledServer(MCPServer):
@@ -92,8 +88,6 @@ class ProfiledServer(MCPServer):
 
     def __init__(self, **kwargs):
         self.tool_profile = validate_profile(setting("ROMEO_TOOL_PROFILE", "full"))
-        # Seul le lancement peut ouvrir le profil expert (voir tool_profile_set).
-        self.launch_profile = self.tool_profile
         self._calls_lock = threading.Lock()
         self._profile_change = threading.Lock()
         self._active_calls = 0

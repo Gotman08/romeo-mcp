@@ -588,13 +588,11 @@ class ProtocolTests(ReportFixture):
         from smoke_protocol import OUTILS_ATTENDUS
         names = {"mcp_issue_policy_get", "mcp_issue_policy_set", "mcp_issue_report", "mcp_issue_publish", "mcp_issue_status"}
         async def exercise():
-            # Lance en expert (seul moyen d'y revenir), puis descend en essential.
-            params = StdioServerParameters(command=sys.executable, args=["-m", "romeo_mcp", "serve", "--profile", "expert"],
+            params = StdioServerParameters(command=sys.executable, args=["-m", "romeo_mcp", "serve", "--profile", "essential"],
                                            env=self.env, cwd=str(self.root))
             async with stdio_client(params) as (read, write):
                 async with ClientSession(read, write) as client:
                     init = await client.initialize()
-                    await client.call_tool("tool_profile_set", {"profile": "essential"})
                     self.assertIn("mcp_issue_report", init.instructions)
                     tools = {t.name: t for t in (await client.list_tools()).tools}
                     self.assertEqual(set(tools), ESSENTIAL_TOOLS)

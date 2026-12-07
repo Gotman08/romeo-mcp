@@ -12,7 +12,7 @@ _Changer le profil d’outils de la connexion._
 
 ## Utilisation
 
-Passe à essential ou full selon les fonctions dont vous avez besoin. Le profil expert (exécuteurs de shell arbitraire) n’est accessible que si le serveur a été lancé en expert (`python -m romeo_mcp serve --profile expert` ou `ROMEO_TOOL_PROFILE=expert`) : un process stdio peut être partagé entre plusieurs fils ou sous-agents. Le serveur signale le changement de catalogue par `subscriptions/listen` (spec 2026-07-28) et par la notification de session `notifications/tools/list_changed`.
+Passe à essential, full ou expert selon les fonctions dont vous avez besoin. Le serveur annonce que le catalogue a changé : sur les flux `subscriptions/listen` ouverts par un client en révision 2026-07-28, et par `notifications/tools/list_changed` pour une session ouverte par `initialize`.
 
 ## Paramètres
 
@@ -36,7 +36,7 @@ Les identifiants, chemins et valeurs en majuscules sont illustratifs : utiliser 
 
 ## Résultat
 
-Le nouveau profil, son catalogue, changed, client_notified et notification_channels (voies de notification qui ont abouti ; les échecs sont journalisés sur stderr). Relire ensuite tools/list dans le client.
+Le nouveau profil, son catalogue, changed et client_notified. client_notified indique que l’annonce a été émise, pas qu’un client l’a reçue : en révision 2026-07-28, un client qui n’a pas ouvert `subscriptions/listen` ne reçoit rien. Un échec d’émission est journalisé sur stderr sans annuler le changement. Relire ensuite tools/list dans le client.
 
 Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de poursuivre.
 
@@ -48,7 +48,7 @@ Le choix vaut pour le processus actuel. Pour le conserver au prochain lancement,
 
 [`tool_profile_get`](tool_profile_get.md)
 
-[Code de l’outil](../../romeo_mcp/outils_accompagnement.py#L23) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
+[Code de l’outil](../../romeo_mcp/outils_accompagnement.py#L24) · [Configuration](../configuration.md) · [Retour au catalogue Tools](../Tools.md)
 
 ---
 

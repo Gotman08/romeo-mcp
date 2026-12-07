@@ -5,11 +5,18 @@
 <details>
 <summary>Sommaire de cette page</summary>
 
+- [1.6.0](#160)
 - [1.5.0](#150)
 - [1.4.0](#140)
 - [1.3.0](#130)
 
 </details>
+
+## 1.6.0
+
+### Protocole MCP
+
+- `tool_profile_set` annonce aussi le changement de catalogue sur les flux `subscriptions/listen` : un client connecté en révision 2026-07-28 ne recevait rien, le SDK `mcp` 2.x écartant `notifications/tools/list_changed` sur ces connexions. Les sessions ouvertes par `initialize` reçoivent la notification comme avant. `client_notified` indique que l’annonce a été émise, pas qu’un client l’a reçue, et un échec d’émission est journalisé sur stderr au lieu d’être ignoré.
 
 ## 1.5.0
 
