@@ -3,6 +3,7 @@
 from mcp.server import MCPServer, NotificationOptions
 from mcp.server.stdio import stdio_server
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.utilities.func_metadata import FuncMetadata
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 import json
@@ -13,8 +14,6 @@ import anyio
 
 from .config import setting
 from .errors import bounded_message
-# API internes du SDK : toutes isolees dans sdk_interne (voir son en-tete).
-from .sdk_interne import FuncMetadata, lowlevel_server, registered_tool
 
 
 class _BoundedArguments(FuncMetadata):
@@ -80,7 +79,7 @@ class ProfiledServer(MCPServer):
     def add_tool(self, fn, *args, **kwargs):
         super().add_tool(fn, *args, **kwargs)
         name = kwargs.get("name") or (args[0] if args else None) or fn.__name__
-        tool = registered_tool(self, name)
+        tool = self._tool_manager.get_tool(name)
         metadata = tool.fn_metadata
         tool.fn_metadata = _BoundedArguments(
             arg_model=metadata.arg_model, output_schema=metadata.output_schema,
@@ -105,7 +104,7 @@ class ProfiledServer(MCPServer):
                 and tool.annotations.model_dump(by_alias=True).get("readOnlyHint") is True)
 
     async def call_tool(self, name, arguments, context=None):
-        read_only = self._is_read_only(registered_tool(self, name))
+        read_only = self._is_read_only(self._tool_manager.get_tool(name))
         with self._calls_lock:
             # Small limits used by embedders/tests still allow a first mutation.
             reserved = min(self.reserved_read_calls, max(0, self.max_active_calls - 1))
@@ -157,10 +156,9 @@ class ProfiledServer(MCPServer):
     async def run_stdio_async(self) -> None:
         # Le SDK 2.x n'annonce pas listChanged par defaut. Le transport reste
         # celui du SDK ; seul ce drapeau de capacite differe.
-        low = lowlevel_server(self)
         async with stdio_server() as (read_stream, write_stream):
-            await low.run(
+            await self._lowlevel_server.run(
                 read_stream, write_stream,
-                low.create_initialization_options(
+                self._lowlevel_server.create_initialization_options(
                     notification_options=NotificationOptions(tools_changed=True)),
             )

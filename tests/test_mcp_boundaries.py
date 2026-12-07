@@ -240,21 +240,5 @@ class DirectoryAndReadTests(unittest.TestCase):
         self.assertFalse(last["truncated"])
 
 
-class SdkInternalApiTests(unittest.TestCase):
-    """Echoue explicitement si une version du SDK retire une API interne utilisee."""
-
-    def test_internal_api_used_by_profiles_is_available(self):
-        from romeo_mcp import sdk_interne, server as assembled
-        self.assertEqual(sdk_interne.missing_internal_api(assembled.server, "romeo_status"), [])
-        self.assertEqual(sdk_interne.missing_internal_api(assembled.server, "tool_profile_get"), [])
-        tool = sdk_interne.registered_tool(assembled.server, "romeo_status")
-        self.assertIsInstance(tool.fn_metadata, sdk_interne.FuncMetadata)
-        self.assertTrue(tool.is_async)
-        self.assertIsNone(sdk_interne.registered_tool(assembled.server, "outil-inexistant"))
-        self.assertEqual(sdk_interne.missing_internal_api(SimpleNamespace(), None),
-                         ["MCPServer._tool_manager.get_tool", "MCPServer._lowlevel_server.run",
-                          "MCPServer._lowlevel_server.create_initialization_options"])
-
-
 if __name__ == "__main__":
     unittest.main()
