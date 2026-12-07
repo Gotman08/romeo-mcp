@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import subprocess
 import sys
@@ -17,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 from mcp import ClientSession, StdioServerParameters, stdio_client
 from romeo_mcp import config, doctor, privacy, reproducibility as repro
-from romeo_mcp.profiles import ESSENTIAL_TOOLS
+from romeo_mcp.profiles import ESSENTIAL_TOOLS, EXPERT_TOOLS
 from romeo_mcp.registry import Registry
 from romeo_mcp.ssh import Result, SSHError, SSHTimeout
 
@@ -103,6 +104,19 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(config.load()["ROMEO_ACCOUNT"], "test-project")
             with self.assertRaises(ValueError):
                 config.save({"ROMEO_TOOL_PROFILE": "invalid"})
+
+    def test_configuration_doc_lists_each_profile_exactly(self):
+        rows = {}
+        text = (ROOT / "docs" / "configuration.md").read_text(encoding="utf-8")
+        for line in text.splitlines():
+            match = re.match(r"\| `(essential|full|expert)` \| (.*) \|$", line)
+            if match:
+                rows[match.group(1)] = match.group(2)
+        linked = lambda row: set(re.findall(r"\[`(\w+)`\]\(tools/\1\.md\)", row))
+        self.assertEqual(linked(rows["essential"]), ESSENTIAL_TOOLS)
+        self.assertEqual(linked(rows["expert"]), EXPERT_TOOLS)
+        for name in ESSENTIAL_TOOLS | EXPERT_TOOLS:
+            self.assertTrue((ROOT / "docs" / "tools" / f"{name}.md").is_file(), name)
 
     def test_stdio_profiles_switch_and_notify_without_losing_advanced_tools(self):
         async def exercise():
