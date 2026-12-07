@@ -21,8 +21,9 @@ architecture. `romeo_software` accepte `max_age_seconds=300` par défaut, jusqu'
 3600, et `refresh=true` pour relire. Une réponse tronquée, vide ou en échec
 n'est pas mémorisée. `observation` indique l'âge et l'origine cache/lecture.
 
-`romeo_status` réutilise un relevé de moins de 30 secondes par défaut ;
-`max_age_seconds=0` force une nouvelle lecture. La réponse réutilisée annonce
+`romeo_status` lit l'état actuel par défaut lorsqu'il rend la file personnelle ;
+sans elle (`include_queue=false`), il réutilise un relevé de moins de 30 secondes.
+`max_age_seconds` fixe l'âge admis, `0` force une nouvelle lecture. La réponse réutilisée annonce
 `cached=true`, son âge et `current_state_observed=false`. Une lecture partielle
 ou un échec ne produit pas un cluster vide prétendument sain.
 
@@ -64,9 +65,9 @@ possible :
 |---|---|---|
 | `job_status`, job en file | un `squeue` (démarrage estimé, cœurs et mémoire compris) | 20 s par défaut (`max_age_seconds`, jusqu'à 300, `0` pour relire) |
 | `job_status`, job sorti de la file | un `squeue`, puis un `sacct` | état définitif réutilisé sans limite d'âge |
-| `wait_for_job` | une lecture `job_status` par sondage | sondages espacés de 30 s, puis ×1,5 jusqu'à 120 s |
-| `romeo_status` | un `sinfo`, un `sshare`, un `squeue` avec la file personnelle | 30 s par défaut |
-| `suggest_submission_slot` | vue du parc, puis `squeue` de la file PENDING de tout le cluster | 60 s pour l'une et l'autre |
+| `wait_for_job` | une lecture `job_status` par sondage | sondages espacés de 30 s, puis ×1,5 jusqu'à 120 s ; seule la première lecture peut reprendre une observation |
+| `romeo_status` | un `sinfo`, un `sshare`, un `squeue` avec la file personnelle | sans la file personnelle : 30 s par défaut ; avec : sur demande (`max_age_seconds`) |
+| `suggest_submission_slot` | vue du parc (un `sinfo`, un `sshare`), puis `squeue` de la file PENDING de tout le cluster | 60 s pour l'une et l'autre |
 | `job_efficiency` | un `sacct` | relevé définitif réutilisé, `refresh=true` pour relire |
 | `job_system_health` | `sstat` et une sonde `srun --overlap` | cœurs et mémoire repris de `job_status` |
 | `job_energy_footprint` | `sacct` ; `scontrol show config` | configuration relue au plus une fois par heure |

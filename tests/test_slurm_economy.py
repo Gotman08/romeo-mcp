@@ -214,6 +214,12 @@ class JobStatusReuse(Workspace):
             jobs.job_status("12_3")
         self.assertEqual(remote.call_count, 3)
 
+    def test_reply_shaped_before_the_merged_read_keeps_its_estimated_start(self):
+        legacy = "###LIVE\n12|test|short|PENDING|0:00|5:00|1|(Priority)|(null)\n###START\n2026-01-01T03:00:00\n"
+        self.assertEqual(parse_status(legacy, "12")["estimated_start"], "2026-01-01T03:00:00")
+        # `%S` d'un job lance est son demarrage reel, pas une estimation.
+        self.assertIsNone(parse_status(RUNNING.stdout, "12")["estimated_start"])
+
     def test_out_of_range_age_is_refused_before_ssh(self):
         with patch.object(jobs, "_sh") as remote:
             for age in (-1, 301):
@@ -228,56 +234,87 @@ class JobStatusReuse(Workspace):
 
 
 class SpacedPolling(Workspace):
-    def poll(self, states, **arguments):
+    """Le vrai `job_status` et son registre : seules les reponses Slurm sont simulees."""
+
+    def poll(self, replies, **arguments):
         clock, sleeps = [0.0], []
 
         def sleep(seconds):
             sleeps.append(seconds)
             clock[0] += seconds
-        replies = iter(states)
-        with patch.object(jobs, "job_status", side_effect=lambda _jid: next(replies)) as status, \
+            # Le temps passe aussi pour l'observation memorisee.
+            self.age_observation("12", seconds)
+        with patch.object(jobs, "_sh", side_effect=replies) as remote, \
                 patch.object(jobs.time, "monotonic", lambda: clock[0]), patch.object(jobs.time, "sleep", sleep):
             result = jobs.wait_for_job("12", **arguments)
-        return result, sleeps, status.call_count
+        return result, sleeps, remote.call_count
 
     def test_waiting_ten_minutes_costs_a_handful_of_reads(self):
-        pending = [{"ok": True, "finished": False, "state": "PENDING"}] * 50
-        result, sleeps, reads = self.poll(pending, timeout_seconds=600, poll_seconds=5)
+        result, sleeps, reads = self.poll([PENDING] * 50, timeout_seconds=600, poll_seconds=5)
         self.assertTrue(result["timed_out"])
         self.assertGreaterEqual(min(sleeps), 30)
         self.assertLessEqual(max(sleeps), 120)
         self.assertEqual(sleeps, sorted(sleeps[:-1]) + sleeps[-1:])
-        self.assertLessEqual(reads, 9)
+        self.assertEqual(reads, 8)
 
     def test_a_job_that_ends_is_reported_at_the_next_read(self):
-        states = [{"ok": True, "finished": False, "state": "RUNNING"},
-                  {"ok": True, "finished": True, "state": "COMPLETED"}]
-        result, sleeps, reads = self.poll(states, timeout_seconds=120)
+        result, sleeps, reads = self.poll([RUNNING, finished("COMPLETED")], timeout_seconds=120)
         self.assertEqual(reads, 2)
         self.assertEqual(sleeps, [30])
         self.assertEqual(result["state"], "COMPLETED")
         self.assertEqual(result["waited_seconds"], 30)
 
-    def test_the_deadline_still_gets_a_final_read(self):
-        pending = [{"ok": True, "finished": False, "state": "PENDING"}] * 10
-        result, sleeps, reads = self.poll(pending, timeout_seconds=40)
-        self.assertEqual(sum(sleeps), 40)
+    def test_the_deadline_gets_a_final_scheduler_read_even_after_a_short_sleep(self):
+        # 30 s puis 10 s : la derniere attente est plus courte que la reprise de 20 s.
+        result, sleeps, reads = self.poll([PENDING] * 10, timeout_seconds=40)
+        self.assertEqual(sleeps, [30, 10])
         self.assertEqual(reads, 3)
+        self.assertTrue(result["timed_out"])
+        self.assertTrue(result["observation"]["current_state_observed"])
+
+    def test_a_job_that_ends_during_a_short_wait_is_not_hidden_by_a_reused_observation(self):
+        result, sleeps, reads = self.poll([RUNNING, finished("COMPLETED")], timeout_seconds=10)
+        self.assertEqual(sleeps, [10])
+        self.assertEqual(reads, 2)
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertNotIn("timed_out", result)
+
+    def test_only_the_first_read_may_reuse_a_recent_observation(self):
+        with patch.object(jobs, "_sh", return_value=RUNNING):
+            jobs.job_status("12")
+        result, sleeps, reads = self.poll([finished("COMPLETED")], timeout_seconds=10)
+        self.assertEqual(reads, 1)
+        self.assertEqual(result["state"], "COMPLETED")
 
 
 class ClusterReads(Workspace):
     STATUS = "###NODES\nn1|idle|x64cpu\n###PART\nshort|up|1:00\n###SHARE\ntest-project|0|1\n###QUEUE\n"
 
-    def test_cluster_status_is_reused_for_thirty_seconds_by_default(self):
+    def test_personal_queue_is_read_live_unless_an_age_is_given(self):
+        queued = self.STATUS + "12|test|short|PENDING|0:00|5:00|(Priority)\n"
+        with patch.object(context, "_sh", side_effect=[Result(0, self.STATUS, 0), Result(0, queued, 0)]) as remote:
+            before = context.romeo_status()
+            # Entre les deux appels, un job a ete soumis : il doit figurer dans la file.
+            after = context.romeo_status()
+            reused = context.romeo_status(max_age_seconds=30)
+        self.assertEqual(remote.call_count, 2)
+        self.assertEqual(before["my_jobs"], [])
+        self.assertEqual([job["job_id"] for job in after["my_jobs"]], ["12"])
+        self.assertTrue(after["observation"]["current_state_observed"])
+        self.assertTrue(reused["observation"]["cached"])
+
+    def test_view_without_the_personal_queue_is_reused_for_thirty_seconds_by_default(self):
         with patch.object(context, "_sh", return_value=Result(0, self.STATUS, 0)) as remote:
             context.romeo_status()
-            reused = context.romeo_status()
             light = context.romeo_status(include_queue=False)
-            context.romeo_status(max_age_seconds=0)
+            again = context.romeo_status(include_queue=False)
+            context.romeo_status(include_queue=False, max_age_seconds=0)
         self.assertEqual(remote.call_count, 2)
-        self.assertTrue(reused["observation"]["cached"])
         self.assertTrue(light["observation"]["cached"])
+        self.assertTrue(again["observation"]["cached"])
         self.assertIsNone(light["my_jobs"])
+        self.assertIn("sshare ", remote.call_args.args[1])
+        self.assertNotIn("squeue ", remote.call_args.args[1])
 
     def test_slot_advice_reuses_the_cluster_view_and_the_pending_queue(self):
         view = {"ok": True, "nodes": {"x64cpu": {"idle": 2, "mixed": 0}}}

@@ -21,9 +21,9 @@ par tous ses utilisateurs. Le détail des règles figure dans
 ### Moins de requêtes Slurm
 
 - `job_status` lit un job en attente avec un seul `squeue` : le démarrage estimé (`%S`) et les ressources demandées (`cpus`, `min_memory`) font partie du même relevé, au lieu d’un second `squeue --start` à chaque lecture.
-- `wait_for_job` sonde au plus toutes les 30 s, puis espace ses lectures (×1,5 jusqu’à 120 s) et lit une dernière fois à l’échéance. Attendre dix minutes coûte huit lectures, contre 120 auparavant au rythme minimal de 5 s.
-- `romeo_status` lit nœuds et partitions avec un seul `sinfo` et réutilise un relevé de moins de 30 s par défaut ; un relevé avec file personnelle sert aussi une demande sans file. `romeo_selfcheck` remplace ses trois `sinfo` par un seul.
-- `suggest_submission_slot` ne lit plus ni la file personnelle ni le fairshare, et réutilise pendant 60 s la vue du parc et la file PENDING de tout le cluster, sa requête la plus coûteuse. `queue_observation` indique ce qui venait du cache.
+- `wait_for_job` sonde au plus toutes les 30 s, puis espace ses lectures (×1,5 jusqu’à 120 s) et lit une dernière fois à l’échéance. Seule sa première lecture peut reprendre une observation récente ; les suivantes interrogent Slurm. Attendre dix minutes coûte huit lectures, contre 120 auparavant au rythme minimal de 5 s.
+- `romeo_status` lit nœuds et partitions avec un seul `sinfo` au lieu de deux. Demandé sans la file personnelle (`include_queue=false`), il réutilise par défaut un relevé de moins de 30 s, et un relevé avec file sert aussi cette demande. Avec la file personnelle, la lecture reste actuelle par défaut, pour qu’un job soumis ou annulé à l’instant y figure ; le cache y demeure sur demande (`max_age_seconds`). `romeo_selfcheck` remplace ses trois `sinfo` par un seul.
+- `suggest_submission_slot` ne lit plus la file personnelle (le `sshare` du relevé reste émis) et réutilise pendant 60 s la vue du parc et la file PENDING de tout le cluster, sa requête la plus coûteuse. `queue_observation` indique ce qui venait du cache.
 - `job_system_health` reprend cœurs et mémoire du relevé de `job_status` au lieu d’un second `squeue`. `job_energy_footprint` relit `scontrol show config` au plus une fois par heure.
 
 ### Observations réutilisées

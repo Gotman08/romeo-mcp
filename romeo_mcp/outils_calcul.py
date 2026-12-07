@@ -206,8 +206,8 @@ def job_prepare(
         "Inclut le demarrage estime pour un job en attente. Pour menager le "
         "controleur Slurm, une observation de moins de max_age_seconds (20 s par "
         "defaut) est reutilisee et un etat definitif (COMPLETED, FAILED, CANCELLED, "
-        "TIMEOUT, OUT_OF_MEMORY) n'est plus relu ; max_age_seconds=0 force la "
-        "lecture. Un job en attente se consulte toutes les quelques minutes."
+        "TIMEOUT, OUT_OF_MEMORY, DEADLINE) n'est plus relu ; max_age_seconds=0 force "
+        "la lecture. Un job en attente se consulte toutes les quelques minutes."
     ),
 )
 def job_status(job_id: str, max_age_seconds: int = LIVE_REUSE_SECONDS) -> dict[str, Any]:
@@ -586,9 +586,9 @@ def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = MI
     started = time.monotonic()
     deadline = started + budget
 
+    # La premiere lecture peut reprendre une observation de moins de 20 s.
+    last = job_status(jid)
     while True:
-        # La premiere lecture peut reprendre une observation de moins de 20 s.
-        last = job_status(jid)
         if not last.get("ok"):
             return last
         if last.get("finished"):
@@ -597,9 +597,11 @@ def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = MI
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
-        # Une derniere lecture a l'echeance plutot qu'une attente perdue.
+        # Une derniere lecture a l'echeance plutot qu'une attente perdue. Apres
+        # une attente, la lecture interroge Slurm : jamais une observation reprise.
         time.sleep(min(interval, remaining))
         interval = min(MAX_POLL_SECONDS, interval * POLL_BACKOFF)
+        last = job_status(jid, max_age_seconds=0)
 
     last["ok"] = True
     last["timed_out"] = True
@@ -943,8 +945,8 @@ def suggest_submission_slot(
     if nodes < 1:
         return _error("nodes doit etre au moins egal a 1.")
     s = session()
-    # Seul l'inventaire des noeuds sert ici : ni la file personnelle ni la part
-    # d'ordonnancement. Une vue de moins d'une minute suffit a orienter un choix.
+    # Seul l'inventaire des noeuds sert ici : la file personnelle n'est pas lue
+    # (le sshare du releve reste emis). Une vue de moins d'une minute suffit.
     etat = romeo_status(include_queue=False, max_age_seconds=SLOT_MAX_AGE_SECONDS)
     if not etat.get("ok"):
         return etat

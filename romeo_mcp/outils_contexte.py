@@ -41,9 +41,9 @@ from .noyau import (
 # =============================================================================
 # Contexte cluster
 # =============================================================================
-#: Reutilisation par defaut d'un releve du cluster. Il coute un sinfo, un
-#: sshare et un squeue au controleur Slurm, pour un etat qui ne change guere
-#: en trente secondes.
+#: Reutilisation par defaut d'un releve du cluster demande sans la file
+#: personnelle : un sinfo et un sshare pour un parc qui ne change guere en
+#: trente secondes. Avec la file, la lecture reste actuelle par defaut.
 STATUS_MAX_AGE_SECONDS = 30
 
 
@@ -52,13 +52,17 @@ STATUS_MAX_AGE_SECONDS = 30
     description=(
         "Etat de ROMEO en un appel : partitions, noeuds libres par architecture, "
         "tes jobs en cours et ta part d'ordonnancement. A appeler avant de "
-        "dimensionner un job. Un releve de moins de max_age_seconds (30 s par "
-        "defaut) est reutilise pour menager le controleur Slurm ; 0 force la lecture."
+        "dimensionner un job. Avec la file personnelle, la lecture est actuelle par "
+        "defaut ; sans elle (include_queue=false), un releve de moins de 30 s est "
+        "reutilise. max_age_seconds fixe l'age admis (0 a 60 s) ; 0 force la lecture."
     ),
 )
-def romeo_status(include_queue: bool = True, max_age_seconds: int = STATUS_MAX_AGE_SECONDS) -> dict[str, Any]:
+def romeo_status(include_queue: bool = True, max_age_seconds: int | None = None) -> dict[str, Any]:
     """Situation complete du cluster en une seule aller-retour SSH."""
     s = session()
+    if max_age_seconds is None:
+        # Un job soumis ou annule a l'instant doit figurer dans la file rendue.
+        max_age_seconds = 0 if include_queue else STATUS_MAX_AGE_SECONDS
     if not 0 <= max_age_seconds <= 60:
         return _error("max_age_seconds doit etre compris entre 0 et 60 ; 0 force une lecture actuelle.")
     cache_key = (s.host, s.user, DEFAULT_ACCOUNT, include_queue)

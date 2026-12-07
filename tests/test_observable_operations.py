@@ -144,13 +144,13 @@ class ObservableTests(unittest.TestCase):
             self.assertFalse(context.romeo_software()["ok"])
             self.assertEqual(remote.call_count, 2)
 
-    def test_cluster_cache_is_short_by_default_and_reports_its_age(self):
+    def test_cluster_cache_is_opt_in_and_reports_its_age(self):
         response = Result(0, "###NODES\nn1|idle|x64cpu\n###PART\nshort|up|1:00\n###SHARE\ntest-project|0|1\n###QUEUE\n", 0)
         with patch.object(context, "_STATUS_CACHE", ReadCache()), patch.object(context, "_sh", return_value=response) as remote:
-            context.romeo_status(max_age_seconds=0)
-            context.romeo_status(max_age_seconds=0)
+            context.romeo_status()
+            context.romeo_status()
             self.assertEqual(remote.call_count, 2)
-            cached = context.romeo_status()
+            cached = context.romeo_status(max_age_seconds=5)
             self.assertTrue(cached["observation"]["cached"])
             self.assertFalse(cached["observation"]["current_state_observed"])
             self.assertEqual(remote.call_count, 2)
