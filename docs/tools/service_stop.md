@@ -42,7 +42,7 @@ Vérifier `ok` dans la réponse ; en cas d’échec, lire `error` avant de pours
 
 ## Prérequis et limites
 
-La demande d’arrêt ne constitue pas une confirmation de fin. Consulter ensuite service_status.
+L’arrêt est irréversible : le service en cours est interrompu et son état non sauvegardé est perdu ; aucun fichier n’est supprimé. La demande d’arrêt ne constitue pas une confirmation de fin. Consulter ensuite service_status.
 
 ## Voir aussi
 
