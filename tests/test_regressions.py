@@ -323,4 +323,46 @@ finally:
     _session.close()
 
 
+section("MCP1 : un sous-processus local ne doit pas heriter du stdin MCP")
+# Sous Windows, un enfant qui herite du stdin du serveur stdio partage le tube
+# JSON-RPC : git lance par _source_guard bloquait alors l'outil (issue #80).
+# Chaque appel doit fixer `stdin` (ou `input`), sauf exceptions justifiees.
+import ast as _ast  # noqa: E402
+
+_PAQUET = Path(__file__).resolve().parents[1] / "romeo_mcp"
+_LANCEURS = {
+    # Lanceurs interactifs : l'enfant prend volontairement le terminal ou le tube.
+    ("terminal.py", "*"), ("updates.py", "_windows_run"),
+    # Executes dans le job sur ROMEO, jamais dans le processus du serveur.
+    ("checkpoint_runner.py", "*"), ("checkpoint_storage.py", "*"), ("parallel_runtime.py", "*"),
+}
+_APPELS = {"run", "Popen", "call", "check_call", "check_output"}
+
+
+def _sans_stdin(fichier):
+    arbre = _ast.parse(fichier.read_text(encoding="utf-8"))
+    fautes = []
+
+    def visiter(noeud, fonction):
+        for enfant in _ast.iter_child_nodes(noeud):
+            nom = enfant.name if isinstance(enfant, (_ast.FunctionDef, _ast.AsyncFunctionDef)) else fonction
+            if (isinstance(enfant, _ast.Call) and isinstance(enfant.func, _ast.Attribute)
+                    and enfant.func.attr in _APPELS and isinstance(enfant.func.value, _ast.Name)
+                    and enfant.func.value.id == "subprocess"
+                    and not ({(fichier.name, "*"), (fichier.name, fonction)} & _LANCEURS)):
+                fixe = any(k.arg in ("stdin", "input") for k in enfant.keywords)
+                fixe = fixe or any(k.arg is None and isinstance(k.value, _ast.Name) and k.value.id == "_DETACHED"
+                                   for k in enfant.keywords)
+                if not fixe:
+                    fautes.append("{}:{} ({})".format(fichier.name, enfant.lineno, fonction))
+            visiter(enfant, nom)
+
+    visiter(arbre, "<module>")
+    return fautes
+
+
+_fautes = [f for chemin in sorted(_PAQUET.glob("*.py")) for f in _sans_stdin(chemin)]
+check("chaque sous-processus local fixe stdin", not _fautes, ", ".join(_fautes))
+
+
 raise SystemExit(bilan("NON-REGRESSIONS"))
