@@ -111,6 +111,9 @@ def _run(argv: list[str], what: str) -> str:
             encoding="utf-8",
             errors="replace",
             timeout=_TRANSFER_TIMEOUT,
+            # stdin du serveur = tube JSON-RPC MCP : l'enfant ne doit pas en heriter.
+            stdin=subprocess.DEVNULL,
+            **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}),
         )
     except subprocess.TimeoutExpired as exc:
         raise SSHError(

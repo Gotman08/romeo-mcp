@@ -35,6 +35,9 @@ MAX_ATTESTATIONS = 20
 LOCKS = Path(__file__).resolve().parent / "locks"
 WHEEL_LOCK = "romeo_mcp/locks/server.lock"
 SLOT = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{12}-[0-9a-f]{8}")
+#: Un enfant ne doit jamais heriter du stdin du serveur : c'est le tube JSON-RPC MCP.
+_DETACHED = {"stdin": subprocess.DEVNULL,
+             **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {})}
 
 
 class UpdateError(ValueError):
@@ -333,11 +336,11 @@ def _source_guard(target: Installation) -> None:
         return
     try:
         result = subprocess.run(["git", "-C", str(repository), "status", "--porcelain"],
-                                capture_output=True, timeout=15, check=True)
+                                capture_output=True, timeout=15, check=True, **_DETACHED)
         if result.stdout.strip():
             raise UpdateError("Modifications locales presentes : les enregistrer ou utiliser une installation distincte.")
         remote = subprocess.check_output(["git", "-C", str(repository), "remote", "get-url", "origin"],
-                                         stderr=subprocess.PIPE, timeout=15).decode().strip().removesuffix(".git")
+                                         stderr=subprocess.PIPE, timeout=15, **_DETACHED).decode().strip().removesuffix(".git")
         if remote not in (f"https://github.com/{REPOSITORY}", f"git@github.com:{REPOSITORY}"):
             raise UpdateError("Ce clone ne pointe pas vers le depot officiel de mise a jour.")
     except (OSError, subprocess.SubprocessError) as exc:
@@ -356,7 +359,7 @@ def _fingerprint(package: Path) -> str:
 def _run(command: list[str], *, env: dict | None = None, timeout: int = 600) -> str:
     try:
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
-                                errors="replace", env=env, timeout=timeout)
+                                errors="replace", env=env, timeout=timeout, **_DETACHED)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise UpdateError("Preparation impossible ou delai depasse ; la version active est conservee.") from exc
     if result.returncode:
