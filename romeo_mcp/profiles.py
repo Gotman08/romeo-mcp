@@ -117,6 +117,14 @@ class ProfiledServer(MCPServer):
             tool.fn = dispatched
             tool.is_async = True
 
+    @property
+    def wait_hint(self) -> str:
+        """Complement de la description de wait_for_job, seulement si les evenements sont actifs."""
+        if not self.events_active:
+            return ""
+        return (" Si ton client gere les evenements MCP, abonne-toi plutot a job.finished "
+                "(arguments job_id) et continue ton travail.")
+
     @staticmethod
     def _is_read_only(tool):
         return (tool is not None and tool.annotations is not None

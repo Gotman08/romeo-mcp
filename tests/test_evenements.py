@@ -205,6 +205,7 @@ class RegistrationTests(unittest.TestCase):
         with patch.dict(os.environ, {"ROMEO_MCP_EVENTS": "1"}):
             server = ProfiledServer(name="essai")
         self.assertTrue(server.events_active)
+        self.assertIn("job.finished", server.wait_hint)
         self.assertEqual(server._lowlevel_server.extensions[IDENTIFIER], {})
         for method in ("events/list", "events/stream"):
             self.assertIsNotNone(server._lowlevel_server.get_request_handler(method), method)
