@@ -43,7 +43,7 @@ from .noyau import (
     _contexte_chemins,
     _error,
     _sh,
-    outil,
+    outil, server,
 )
 
 
@@ -522,7 +522,7 @@ def list_jobs(limit: int = 15) -> dict[str, Any]:
     annotations=READ_ONLY,
     description=(
         "Attend qu'un job se termine, avec un plafond strict (600 s). Utilise-le "
-        "seulement pour un job court : sinon reviens interroger job_status."
+        "seulement pour un job court : sinon reviens interroger job_status." + server.wait_hint
     ),
 )
 def wait_for_job(job_id: str, timeout_seconds: int = 120, poll_seconds: int = 10) -> dict[str, Any]:
