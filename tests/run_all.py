@@ -61,6 +61,8 @@ SUITES = [
      "lectures reservees, workers distincts, saturation stdio et annulations comptabilisees", False),
     ("checkpoints", "tests/test_checkpoints.py",
      "reprise prouvee, rangs/signaux, quotas, protection et ressources paralleles", False),
+    ("evenements", "tests/test_evenements.py",
+     "evenements MCP de fin de job : opt-in, curseur, contenu structure et arret du sondage", False),
     ("ajouts", "tests/test_ajouts.py",
      "enchainements de jobs, controle de derive du modele", False),
     ("docs", "tests/test_docs.py",

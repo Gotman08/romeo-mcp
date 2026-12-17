@@ -37,6 +37,7 @@ compte configuré. Le fichier ne contient ni clé SSH ni mot de passe.
 | `ROMEO_TOOL_PROFILE` | `full` | Catalogue annoncé : `essential`, `full` ou `expert` |
 | `ROMEO_AUTO_UPDATE` | Accord local, désactivé initialement | `1` autorise les installations automatiques ; `0` les bloque, même après un accord enregistré |
 | `ROMEO_UPDATE_CHECK` | `1` | `0` désactive le contrôle au démarrage ; les outils et le CLI restent utilisables |
+| `ROMEO_MCP_EVENTS` | `0` | `1` active les événements MCP de fin de job (bêta, voir plus bas) |
 | `ROMEO_RTK_AUTO_INSTALL` | `1` | `0` empêche [l’installation automatique de RTK](rtk.md) au premier besoin ; un RTK déjà présent reste utilisé |
 | `ROMEO_UPDATES_DIR` | Dossier utilisateur hors Git | Racine des versions isolées, de la politique et des observations |
 | `ROMEO_AUTO_ISSUES` | Accord local, désactivé initialement | `1` autorise les rapports GitHub automatiques ; `0` désactive ces envois |
@@ -158,6 +159,29 @@ Aucun `sbatch`, `srun`, transfert de données ou changement de quota n’est
 exécuté. OpenSSH peut toutefois enregistrer un nouvel hôte dans `known_hosts`
 selon sa configuration. Voir des partitions ouvertes ne garantit pas qu’un
 job donné soit accepté : QOS, limites et ressources disponibles restent applicables.
+
+## Événements de fin de job (bêta)
+
+Avec `ROMEO_MCP_EVENTS=1`, le serveur déclare l’extension MCP Events
+(`io.modelcontextprotocol/events`, SEP-3415) en révision `2026-07-28`. Il faut
+le SDK `mcp` 2.3 ou plus récent. Sinon le serveur démarre sans événements et
+l’écrit sur stderr.
+
+Deux événements, en mode `push` (`events/stream`), avec l’argument `job_id` :
+
+- `job.finished` : le job a quitté la file. Un job déjà terminé au moment de
+  l’abonnement produit l’événement tout de suite.
+- `job.state_changed` : chaque changement d’état Slurm.
+
+Chaque abonnement relit seulement son job toutes les 30 secondes, avec la même
+lecture que `job_status`. Le sondage s’arrête dès que l’état est final. Le
+curseur est le dernier état vu (`RUNNING`, `COMPLETED`…), pour reprendre après
+une coupure. Le contenu se limite à `job_id`, `state`, `finished` et
+`exit_code`. Aucun texte venant du job (nom, raison, journaux) n’y figure.
+
+Côté Claude Code, il faut la version 2.1.345 ou plus récente et
+`CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`. `wait_for_job` et `job_status` restent
+le repli des clients sans événements.
 
 ## Autres clients stdio
 

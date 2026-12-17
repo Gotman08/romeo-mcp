@@ -7,6 +7,8 @@ from mcp.server.mcpserver.utilities.func_metadata import FuncMetadata
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 import json
+import os
+import sys
 import threading
 import asyncio
 import functools
@@ -57,6 +59,11 @@ def validate_profile(value: str) -> str:
     return value
 
 
+def events_requested() -> bool:
+    """ROMEO_MCP_EVENTS=1 : evenements MCP de fin de job (beta, desactive par defaut)."""
+    return os.environ.get("ROMEO_MCP_EVENTS", "0").strip().casefold() in {"1", "true", "yes"}
+
+
 class ProfiledServer(MCPServer):
     """Le profil limite la decouverte, pas les droits d'execution."""
 
@@ -74,6 +81,18 @@ class ProfiledServer(MCPServer):
         # use their own limiters so a blocked backend cannot starve transport.
         self._read_workers = anyio.CapacityLimiter(16)
         self._mutation_workers = anyio.CapacityLimiter(32)
+        self.events_active = False
+        if events_requested() and "extensions" not in kwargs:
+            try:
+                from .evenements import JobEvents
+            except ImportError:
+                # SDK trop ancien pour l'API d'extensions : on demarre sans
+                # evenements, wait_for_job et job_status restent disponibles.
+                print("romeo-mcp : ROMEO_MCP_EVENTS ignore, le SDK mcp installe ne gere pas "
+                      "les extensions (mcp>=2.3 requis).", file=sys.stderr)
+            else:
+                kwargs["extensions"] = [JobEvents(limiter=self._read_workers)]
+                self.events_active = True
         super().__init__(**kwargs)
 
     def add_tool(self, fn, *args, **kwargs):
