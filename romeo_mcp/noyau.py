@@ -19,6 +19,7 @@ import shlex
 import time
 from pathlib import Path
 from .profiles import ProfiledServer
+from .competences import options_serveur
 # Reexports des appuis historiques ; leur implementation ne depend plus du MCP.
 from .execution_backend import (
     _sh, _doublon_recent, _contexte_chemins, _error, _duree_job,
@@ -136,11 +137,13 @@ A savoir avant toute action :
   quotas et l'etat courant du cluster doivent etre verifies avec les outils.
 """
 
+# Avec l'extension Skills (mcp >= 2.4 + PyYAML), seuls les invariants partent
+# dans `instructions` ; le reste devient des skills lues a la demande (#68).
 server = ProfiledServer(
     name="romeo",
     title="ROMEO (URCA)",
     version=__version__,
-    instructions=INSTRUCTIONS,
+    **options_serveur(INSTRUCTIONS),
 )
 
 READ_ONLY = ToolAnnotations(read_only_hint=True)

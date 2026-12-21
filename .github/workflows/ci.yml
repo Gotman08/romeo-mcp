@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Installer
-        run: python -m pip install -e ".[docs]" build
+        run: python -m pip install -e ".[docs,skills]" build
       - name: Verifier les fichiers et l'historique
         run: python tools/check_privacy.py --history
       - name: Tester sans cluster

@@ -16,6 +16,8 @@ Issues = "https://github.com/Gotman08/romeo-mcp/issues"
 
 [project.optional-dependencies]
 docs = ["requests>=2.32", "beautifulsoup4>=4.12", "markdownify>=1.2"]
+# Skills over MCP (SEP-2640) : instructions reduites, consignes lues a la demande.
+skills = ["mcp[skills]>=2.4.0,<3"]
 
 [project.scripts]
 romeo-mcp = "romeo_mcp.cli:main"
