@@ -69,6 +69,8 @@ SUITES = [
      "configuration privee, allocation explicite et confidentialite", False),
     ("accompagnement", "tests/test_accompagnement.py",
      "profils MCP, diagnostic distant simule et reproductibilite privee", False),
+    ("competences", "tests/test_competences.py",
+     "skills MCP : instructions reduites, aucune consigne perdue, repli complet", False),
     ("updates", "tests/test_updates.py",
      "releases, confirmation, activation, retour et isolation des mises a jour", False),
     ("update-tools", "tests/test_update_tools.py",

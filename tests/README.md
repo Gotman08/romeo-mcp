@@ -77,6 +77,7 @@ et son arrêt après le délai, et inspecte les couleurs ANSI dans les modes
 | `docs` | [test_docs.py](test_docs.py) | Recherche, sections, pagination, portabilité et protocole documentaire |
 | `setup` | [test_setup.py](test_setup.py) | Configuration personnelle, installation et confidentialité |
 | `accompagnement` | [test_accompagnement.py](test_accompagnement.py) | Profils d’outils, diagnostic simulé, filtrage et reproductibilité |
+| `competences` | [test_competences.py](test_competences.py) | Skills MCP : instructions réduites, aucune consigne perdue, repli complet sans l’extension |
 | `updates` | [test_updates.py](test_updates.py) | Intégrité des releases, confirmation, installation isolée réelle sans réseau, stdio et retour arrière avec processus actif |
 | `update-tools` | [test_update_tools.py](test_update_tools.py) | Accord automatique, erreurs explicites, absence de doublons, interruptions, écartement après retour et outils par stdio |
 | `issue-reports` | [test_issue_reports.py](test_issue_reports.py) | Projection publique fermée, choix du compte et suppression locale ; GitHub simulé |

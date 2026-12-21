@@ -59,6 +59,7 @@ complet. Ce choix de découverte est géré par [profiles.py](profiles.py).
 | Domaine | Fichiers à consulter |
 |---|---|
 | Entrées et version | [Lancement par module](__main__.py), [cli.py](cli.py), [version du paquet](__init__.py) |
+| Instructions serveur et skills MCP | [noyau.py](noyau.py), [competences.py](competences.py) |
 | Configuration personnelle et diagnostic | [config.py](config.py), [doctor.py](doctor.py) |
 | Mises à jour et lancement des versions | [updates.py](updates.py), [attestation_check.py](attestation_check.py), [verrous](locks/), [guide utilisateur](../docs/updates.md) |
 | Ressources et vérification du modèle | [cluster.py](cluster.py), [verification.py](verification.py) |
