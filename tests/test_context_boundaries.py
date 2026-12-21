@@ -78,7 +78,10 @@ class ErrorBudgets(unittest.TestCase):
                                 read_timeout_seconds=15)
                             self.assertTrue(result.is_error)
                             self.assertNotIn('REJECTED_VALUE', result.content[0].text)
-                            self.assertIn(str(count), result.content[0].text)
+                            # mcp >= 2.4 arrete la validation d'une liste au premier
+                            # element rejete : le compte vaut alors 1, pas `count`.
+                            self.assertRegex(result.content[0].text,
+                                             r"\b(1|{})\b erreur\(s\) d'arguments".format(count))
                             self.assertLess(len(result.model_dump_json()), 4096)
                         for count in (65536, 1048576):
                             result = await client.call_tool('romeo_software', {'arch': 'x' * count},
