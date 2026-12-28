@@ -283,13 +283,17 @@ class ObservableTests(unittest.TestCase):
         remote.mkdir()
         self.connection.home = self.connection.scratch = str(remote)
         native_popen = transfer_worker.subprocess.Popen
+        # Un debit exige deux mesures, chacune rendue au sondage suivant (1 s) :
+        # la copie ralentie dure donc jusqu'au debit observe, pas un temps fixe.
+        release = self.root/'release'
         copy_program = (
-            'import sys,time\n'
+            'import os,sys,time\n'
             'with open(sys.argv[1],"rb") as source, open(sys.argv[2],"wb") as target:\n'
             ' while True:\n'
-            '  block=source.read(65536)\n'
+            '  block=source.read(16384)\n'
             '  if not block: break\n'
-            '  target.write(block); target.flush(); time.sleep(.2)\n'
+            '  target.write(block); target.flush()\n'
+            '  if not os.path.exists(sys.argv[3]): time.sleep(.2)\n'
         )
         launched = []
 
@@ -303,7 +307,7 @@ class ObservableTests(unittest.TestCase):
                 prefix = self.connection.host + ':'
                 source = source.removeprefix(prefix)
                 destination = destination.removeprefix(prefix)
-                argv = [sys.executable, '-u', '-c', copy_program, source, destination]
+                argv = [sys.executable, '-u', '-c', copy_program, source, destination, str(release)]
             else:
                 self.fail('Processus inattendu dans la copie locale : ' + repr(argv))
             return native_popen(argv, **kwargs)
@@ -318,18 +322,20 @@ class ObservableTests(unittest.TestCase):
                 prepared = transfers.prepare(direction, str(local), str(distant), verify=verify)
                 directory, _ = transfers.load(prepared['transfer_id'])
                 seen = None
+                release.unlink(missing_ok=True)
                 with patch.object(confined_transfers.subprocess, 'Popen', side_effect=local_process):
                     worker = threading.Thread(target=transfer_worker.run, args=(directory/'plan.json',))
                     worker.start()
                     try:
                         deadline = time.monotonic() + 8
-                        while worker.is_alive() and time.monotonic() < deadline:
+                        while seen is None and worker.is_alive() and time.monotonic() < deadline:
                             observed = transfers.status(prepared['transfer_id'])
                             progress = observed.get('progress') or {}
-                            if 0 < progress.get('percent_reported', 100) < 100:
+                            if 0 < progress.get('percent_reported', 100) < 100 and progress['bytes_per_second']:
                                 seen = observed
                             time.sleep(.02)
-                        worker.join(2)
+                        release.touch()
+                        worker.join(5)
                         self.assertFalse(worker.is_alive())
                     finally:
                         if worker.is_alive():
